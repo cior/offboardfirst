@@ -1,7 +1,8 @@
 import {createKit} from './core.js';
+import {bindDraft} from './draft.js';
 import {style} from './style.js';
 
-function mount(kit: ReturnType<typeof createKit>) {
+function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) {
   const byId = (id: string) => document.getElementById(id)!;
   const form = byId('details') as HTMLFormElement;
   const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
@@ -66,13 +67,9 @@ function mount(kit: ReturnType<typeof createKit>) {
     }
   }
 
-  function refresh() {
-    revision++;
-    status.textContent = '';
-    workStatus.textContent = '';
-    dateStatus.textContent = '';
+  function syncChecklist(rebuild = false) {
     const key = kit.preset(value('preset'));
-    if (activePreset !== key) {
+    if (rebuild || activePreset !== key) {
       activePreset = key;
       handoffId = '';
       workOwner.value = 'all';
@@ -104,6 +101,15 @@ function mount(kit: ReturnType<typeof createKit>) {
         panel.append(section);
       });
     }
+    return key;
+  }
+
+  function refresh() {
+    revision++;
+    status.textContent = '';
+    workStatus.textContent = '';
+    dateStatus.textContent = '';
+    const key = syncChecklist();
     const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const checked = new Set(boxes.filter(box => box.checked).map(box => box.value));
     const followUps = [...panel.querySelectorAll('details')].map(details => {
@@ -208,6 +214,7 @@ function mount(kit: ReturnType<typeof createKit>) {
     download(text, 'text/markdown', 'project-handoff.md');
     status.textContent = 'Markdown download requested.';
   };
+  setupDraft(kit, () => syncChecklist(true), refresh, download);
   byId('note').textContent = kit.disclaimer;
   refresh();
 }
@@ -241,6 +248,22 @@ export function buildUi() {
 <label>Support contact<input name="contact" placeholder="e.g. Support desk"></label>
 <small>Keep passwords and access codes out of this summary.</small>
 </form>
+<details id="draft">
+<summary>Save or open a draft</summary>
+<small>Drafts include all project details and follow-ups in plain text, even when filtered. Keep the file private.</small>
+<div class="actions">
+<button id="draft-save">Save draft</button>
+<button id="draft-open">Open draft…</button>
+<input hidden type="file" id="draft-file" accept=".json,application/json">
+</div>
+<div id="draft-status" role="status"></div>
+<div id="draft-review" hidden>
+<p id="draft-summary"></p>
+<small>Replacing clears current details, checks and follow-ups. Save them first if you need a copy.</small>
+<div class="actions"><button id="draft-replace" disabled>Replace current work</button>
+<button id="draft-cancel">Cancel</button></div>
+</div>
+</details>
 </div>
 <article><div class="row"><h2>Transfer checklist</h2><span id="count"></span></div>
 <progress id="progress" aria-label="Checklist progress" value="0" max="12"></progress>
@@ -296,6 +319,6 @@ export function buildUi() {
 </section>
 <footer id="note"></footer>
 </main>
-<script>(${mount.toString()})((${createKit.toString()})());</script>
+<script>(${mount.toString()})((${createKit.toString()})(), ${bindDraft.toString()});</script>
 </body></html>\n`;
 }

@@ -437,3 +437,160 @@ test('clearing required inputs or resetting removes stale output', t => {
   assert.equal(get('#markdown').textContent,'');
   assert.equal(get('#download').disabled,true);
 });
+
+function openDraft({get,w}, text) {
+  const picker = get('#draft-file');
+  const file = new w.File([text],'draft.json',{type:'application/json'});
+  Object.defineProperty(picker,'files',{configurable:true,value:[file]});
+  // Wait for the real FileReader, including the synchronous size rejection path.
+  const read = w.FileReader.prototype.readAsText;
+  let done = Promise.resolve();
+  w.FileReader.prototype.readAsText = function(...args) {
+    done = new Promise(resolve => this.addEventListener('loadend',resolve));
+    return read.apply(this,args);
+  };
+  picker.dispatchEvent(new w.Event('change',{bubbles:true}));
+  w.FileReader.prototype.readAsText = read;
+  return done;
+}
+
+test('a saved draft resumes all sections in a fresh page after explicit replacement', async t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  const files = captureDownloads(w);
+  fill();
+  enter('preset','webapp');
+  enter('client','<b>Sample</b>');
+  enter('contact','Support desk');
+  enter('warranty','Two weeks');
+  enter('owner','Design');
+  enter('owner','Operations',2);
+  enter('action','Review notes & <logo>',2);
+  enter('due','2028-02-29',2);
+  get('[value="0-1"]').click();
+  get('[value="3-2"]').click();
+  const outputs = find => ['#markdown','#work','#dates','#overview-summary'].map(id => find(id).textContent);
+  const expected = outputs(get);
+  filterWork('Owner · Design');
+  assert.doesNotMatch(get('#work').textContent,/Operations/);
+  assert.equal(files.length,0);
+  get('#draft-save').click();
+  assert.equal(files[0].name,'offboardfirst-draft.json');
+  assert.equal(files[0].type,'application/json;charset=utf-8');
+  const next = page(t);
+  next.enter('client','Other client');
+  next.enter('owner','Old team');
+  next.filterWork('Owner · Old team');
+  await openDraft(next,await files[0].text);
+  assert.equal(next.get('#draft-summary').textContent,'<b>Sample</b> · Site refresh · Web app · 2 of 12 confirmed');
+  assert.equal(next.get('#draft-summary b'),null);
+  assert.equal(next.get('[name=client]').value,'Other client');
+  assert.equal(next.get('#progress').value,0);
+  next.get('#draft-replace').click();
+  assert.equal(next.get('#draft-review').hidden,true);
+  assert.equal(next.get('#work-owner').value,'all');
+  assert.equal(next.get('#progress').value,2);
+  assert.equal(next.get('#preview').value,get('#preview').value);
+  assert.deepEqual(outputs(next.get),expected);
+  next.filterWork('Owner · Operations');
+  assert.match(next.get('#work').textContent,/Review notes & <logo>/);
+  assert.equal(next.get('#work logo'),null);
+  assert.equal(next.w.localStorage.length + next.w.sessionStorage.length,0);
+});
+
+test('incomplete drafts can be cancelled and reopened over the same project type', async t => {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  enter('preset','retainer');
+  enter('action','  Send report  ',3);
+  get('#draft-save').click();
+  const text = await files[0].text;
+  fill();
+  get('#groups input').click();
+  enter('owner','Other owner');
+  const before = get('#markdown').textContent;
+  await openDraft(p,text);
+  assert.match(get('#draft-summary').textContent,/Unnamed client · Untitled project · Retainer/);
+  get('#draft-cancel').click();
+  get('#draft-replace').click();
+  assert.equal(get('#markdown').textContent,before);
+  await openDraft(p,text);
+  get('#draft-replace').click();
+  assert.equal(get('#progress').value,0);
+  assert.equal(get('[name=owner]').value,'');
+  assert.equal(get('[name=project]').value,'');
+  assert.equal(get('#group-3').parentElement.querySelector('[name=action]').value,'  Send report  ');
+  assert.equal(get('#download').disabled,true);
+  assert.equal(get('#markdown').textContent,'');
+  assert.match(get('#work').textContent,/Send report/);
+});
+
+test('invalid or incompatible drafts discard the pending replacement and preserve the entire handoff', async t => {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  const text = await files[0].text;
+  const changed = mutate => {
+    const draft = JSON.parse(text);
+    mutate(draft);
+    return JSON.stringify(draft);
+  };
+  fill();
+  enter('preset','webapp');
+  enter('owner','Current team',3);
+  get('[value="1-2"]').click();
+  const before = get('#markdown').textContent;
+  await openDraft(p,text);
+  assert.equal(get('#draft-replace').disabled,false);
+  for (const invalid of [
+    '{', 'null', changed(d => d.format = 'offboardfirst-v2'), changed(d => d.preset = 'retainer'),
+    changed(d => d.preset = 'unknown'), changed(d => delete d.details.client),
+    changed(d => d.details.contact = []), changed(d => d.details.extra = 'unexpected'),
+    changed(d => d.sections.pop()), changed(d => d.sections.reverse()),
+    changed(d => d.sections[0].items.pop()), changed(d => d.sections[0].items[0].text = 'Different task'),
+    changed(d => d.sections[1].items[0].checked = 'false'), changed(d => d.sections[3].owner = null),
+    changed(d => d.sections[3].action = 'one\ntwo'), changed(d => d.sections[3].due = '2027-02-29'),
+    text + ' '.repeat(1024 * 1024),
+  ]) {
+    await openDraft(p,invalid);
+    assert.match(get('#draft-status').textContent,/Current work is unchanged/);
+    assert.equal(get('#draft-review').hidden,true);
+    assert.equal(get('#draft-replace').disabled,true);
+    assert.equal(get('#markdown').textContent,before);
+    assert.equal(get('#progress').value,1);
+  }
+});
+
+test('new edits, resets and newer selections invalidate pending and in-flight drafts', async t => {
+  const p = page(t);
+  const {get,enter,w} = p;
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  const text = await files[0].text;
+  await openDraft(p,text);
+  enter('action','Keep this change');
+  assert.equal(get('#draft-replace').disabled,true);
+  assert.equal(get('#draft-summary').textContent,'');
+  for (const interrupt of [() => get('#clear').click(), () => enter('client','Edited'), () => openDraft(p,'bad')]) {
+    const reading = openDraft(p,text);
+    await interrupt();
+    await reading;
+    assert.equal(get('#draft-replace').disabled,true);
+    assert.equal(get('#draft-review').hidden,true);
+  }
+  assert.equal(get('[name=client]').value,'Edited');
+});
+
+test('save refuses dates and file sizes that could not be reopened', t => {
+  const {get,enter,w} = page(t);
+  const files = captureDownloads(w);
+  enter('due','10000-01-01');
+  get('#draft-save').click();
+  assert.match(get('#draft-status').textContent,/invalid due dates/);
+  enter('due','');
+  enter('client','é'.repeat(524288));
+  get('#draft-save').click();
+  assert.match(get('#draft-status').textContent,/exceeds 1 MiB/);
+  assert.equal(files.length,0);
+});

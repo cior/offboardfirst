@@ -14,7 +14,10 @@ i { background:#bcf2c7; display:inline-block; border-radius:8px; color:var(--ink
 .eyebrow { letter-spacing:1.8px; color:var(--teal) }
 h1 { font:normal clamp(36px,6vw,64px)/1.1 Georgia,serif; letter-spacing:-.045em; color:var(--ink); margin:8px 0 12px }
 .layout { display:grid; grid-template-columns:minmax(280px, .9fr) minmax(0,1.6fr); gap:22px }
-form,article,#outputs { background:var(--paper); padding:clamp(18px,3vw,30px); border:1px solid var(--line); border-radius:16px }
+form,article,#outputs,#draft { background:var(--paper); padding:clamp(18px,3vw,30px); border:1px solid var(--line); border-radius:16px }
+#draft { margin-top:14px; overflow-wrap:anywhere }
+#draft .actions,#draft-status:not(:empty),#draft-summary { margin-top:12px }
+#draft-status { font-size:14px }
 h2 { letter-spacing:-.6px; font-size:22px }
 h3 { font-size:17px; line-height:1.4; white-space:pre-wrap; margin:0 0 12px }
 form label,.follow-up label,#work-review label { display:block; margin-top:18px; font-weight:600; font-size:14px }

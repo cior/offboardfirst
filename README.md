@@ -23,9 +23,17 @@ Open `offboardfirst.html` in a browser. Once generated, the HTML file works by i
 3. Choose **Add follow-up** under any section to record an owner, a due date and open items. For example, the project lead might still need to confirm a plugin renewal date. Adding a follow-up leaves the checkboxes unchanged.
 4. Open **Review Markdown** before copying or downloading the handoff. The Markdown includes all follow-ups, even when collapsed. Blank fields stay open for confirmation. **Copy message** copies only the client message.
 
-Download your handoff before changing the project type, using **Reset all** or closing the page. Each clears the checks and follow-ups.
+Save a draft before changing the project type, using **Reset all** or closing the page. Each clears the checks and follow-ups.
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
+
+## Continue a handoff later
+
+Under **Project details**, expand **Save or open a draft** and choose **Save draft**. You can save before entering names. The downloaded `offboardfirst-draft.json` contains all project details, checked tasks and follow-ups in plain text, including sections hidden by an owner filter. Keep it private. Use **Review Markdown** to check the client handoff before sharing it.
+
+Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. Choose **Replace current work** to load the whole checklist or **Cancel** to keep working. Reopening a draft resets the owner filter to **All sections**. Editing the page while reviewing a draft cancels the replacement.
+
+Drafts must fit within 1 MiB and match the checklist wording in the page. If the checklist changes, open the draft with the original offline page. Keep that HTML file alongside the draft.
 
 ## Find unfinished work
 
