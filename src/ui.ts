@@ -28,6 +28,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const move = byId('move-dates') as HTMLDetailsElement;
   const moveChoices = byId('move-choices');
   const moveFrom = byId('move-from');
+  const weekdays = byId('move-weekdays') as HTMLInputElement;
   const firstDue = byId('first-due') as HTMLInputElement;
   const proposal = byId('move-preview');
   const applyMove = byId('apply-move') as HTMLButtonElement;
@@ -84,6 +85,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   function resetMove() {
     moveChoices.replaceChildren();
     moveFrom.textContent = '';
+    weekdays.checked = false;
     firstDue.value = proposal.textContent = '';
     applyMove.disabled = true;
     move.open = false;
@@ -114,6 +116,23 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     byId('date-summary').focus();
   };
 
+  // Count from a Monday at UTC midnight. Five slots per week keep weekday gaps
+  // intact across weekends and daylight saving changes, even for long moves.
+  const firstMonday = Date.parse('0001-01-01');
+  const dayMs = 86_400_000;
+  function isWeekend(date: string) {
+    const day = new Date(date).getUTCDay();
+    return day === 0 || day === 6;
+  }
+  function dayIndex(date: string, weekLength: number) {
+    const days = (Date.parse(date) - firstMonday) / dayMs;
+    return Math.floor(days / 7) * weekLength + days % 7;
+  }
+  function dateAt(index: number, weekLength: number) {
+    const days = Math.floor(index / weekLength) * 7 + index % weekLength;
+    return new Date(firstMonday + days * dayMs).toISOString().split('T')[0]!;
+  }
+
   function reviewMove(events: ReturnType<typeof kit.deadlines>) {
     move.hidden = !events.length;
     if (!events.length) return;
@@ -126,7 +145,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
         box.autocomplete = 'off';
         box.value = String(index);
         box.checked = true;
-        label.append(box, `${due} · ${summary}`);
+        label.append(box, `${due}${isWeekend(due) ? ' (weekend)' : ''} · ${summary}`);
         moveChoices.append(label);
       }
     }
@@ -150,15 +169,24 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
         proposal.textContent = 'Complete or clear invalid due dates before moving deadlines.';
         return;
       }
-      if (!kit.validDate(firstDue.value) || firstDue.value === first.due) {
-        if (firstDue.value || !firstDue.validity.valid) proposal.textContent = 'Choose a different valid date.';
+      if (weekdays.checked && moving.some(({due}) => isWeekend(due))) {
+        proposal.textContent = 'Uncheck weekend deadlines or turn off weekday counting.';
         return;
       }
-      // ISO date-only strings parse at UTC midnight, so daylight saving cannot change the spacing.
-      const offset = Date.parse(firstDue.value) - Date.parse(first.due);
+      const target = firstDue.value;
+      if (!kit.validDate(target) || target === from) {
+        if (target || !firstDue.validity.valid) proposal.textContent = 'Choose a different valid date.';
+        return;
+      }
+      if (weekdays.checked && isWeekend(target)) {
+        proposal.textContent = 'Choose a Monday through Friday for the new deadline.';
+        return;
+      }
+      const weekLength = weekdays.checked ? 5 : 7;
+      const offset = dayIndex(target,weekLength) - dayIndex(from,weekLength);
       const changes = moving.map(({index,summary,due}) => ({
         field:panel.children[index]!.querySelector<HTMLInputElement>('[name=due]')!,
-        summary, due, next:new Date(Date.parse(due) + offset).toISOString().split('T')[0]!,
+        summary, due, next:dateAt(dayIndex(due,weekLength) + offset,weekLength),
       }));
       if (changes.some(({next}) => !kit.validDate(next))) {
         proposal.textContent = 'A deadline would fall after 9999-12-31. Choose an earlier date.';
@@ -542,8 +570,10 @@ export function buildUi() {
 <pre id="dates" hidden></pre>
 <details id="move-dates" hidden>
 <summary>Move open due dates together</summary>
-<small>Uncheck any deadlines that must stay fixed. Selected dates move by the same number of calendar days, including weekends.</small>
+<small>Uncheck any deadlines that must stay fixed. Moves count calendar days by default.</small>
 <fieldset><legend>Deadlines to move across all owners</legend><div id="move-choices"></div></fieldset>
+<label><input id="move-weekdays" type="checkbox" autocomplete="off"> Count weekdays only (Monday–Friday)</label>
+<small>Weekday moves keep the same number of weekdays between deadlines. Holidays still count.</small>
 <label>Move the earliest selected deadline <span id="move-from"></span> to
 <input id="first-due" type="date" min="0001-01-01" max="9999-12-31" autocomplete="off"></label>
 <pre id="move-preview" aria-live="polite"></pre>

@@ -879,6 +879,70 @@ test('moving dates earlier preserves ties and day gaps across daylight saving an
     ['2027-12-31','2028-01-02','','2027-12-31']);
 });
 
+test('weekday moves preserve spacing across weekends, update the calendar and undo together', async t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const files = captureDownloads(w);
+  const dates = () => [...w.document.querySelectorAll('[name=due]')].map(input => input.value);
+  const original = ['2028-03-10','2028-03-13','2028-03-21','2028-03-10'];
+  original.forEach((date,i) => enter('due',date,i));
+  proposeMove(editor,'2028-03-13');
+  assert.match(get('#move-preview').textContent,/2028-03-13 → 2028-03-16/);
+  get('#move-weekdays').click();
+  assert.match(get('#move-preview').textContent,/2028-03-13 → 2028-03-14/);
+  assert.deepEqual(dates(),original);
+  get('#apply-move').click();
+  assert.equal(get('#move-weekdays').checked,false);
+  assert.deepEqual(dates(),['2028-03-13','2028-03-14','2028-03-22','2028-03-13']);
+  get('#download-dates').click();
+  assert.deepEqual((await files[0].text).match(/^DTSTART.+$/gm),[
+    'DTSTART;VALUE=DATE:20280313','DTSTART;VALUE=DATE:20280313',
+    'DTSTART;VALUE=DATE:20280314','DTSTART;VALUE=DATE:20280322',
+  ]);
+  get('#undo-move').click();
+  assert.deepEqual(dates(),original);
+});
+
+test('weekday moves can go earlier across a year and leave a weekend deadline fixed', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  enter('due','2028-01-03');
+  enter('due','2028-01-04',1);
+  enter('due','2028-01-08',2);
+  proposeMove(editor,'2027-12-31');
+  get('#move-weekdays').click();
+  assert.equal(get('#apply-move').disabled,true);
+  assert.match(get('#move-preview').textContent,/Uncheck weekend/);
+  assert.match(get('#move-choices label:last-child').textContent,/2028-01-08 \(weekend\)/);
+  get('#move-choices label:last-child input').click();
+  assert.equal(get('#apply-move').disabled,false);
+  get('#apply-move').click();
+  assert.deepEqual([...w.document.querySelectorAll('[name=due]')].map(input => input.value),
+    ['2027-12-31','2028-01-03','2028-01-08','']);
+});
+
+test('weekday moves reject weekend targets and overflow without changing any dates', t => {
+  const editor = page(t);
+  const {get,enter} = editor;
+  enter('due','2028-02-28');
+  enter('due','2028-02-29',1);
+  const before = get('#dates').textContent;
+  proposeMove(editor,'2028-03-03');
+  get('#move-weekdays').click();
+  assert.match(get('#move-preview').textContent,/2028-02-29 → 2028-03-06/);
+  for (const date of ['2028-03-04','2028-03-05','9999-12-31']) {
+    proposeMove(editor,date);
+    assert.equal(get('#apply-move').disabled,true);
+    assert.match(get('#move-preview').textContent,date === '9999-12-31' ? /9999-12-31/ : /Monday through Friday/);
+    get('#apply-move').click();
+    assert.equal(get('#dates').textContent,before);
+  }
+  get('#cancel-move').click();
+  assert.equal(get('#move-weekdays').checked,false);
+  proposeMove(editor,'2028-03-03');
+  assert.match(get('#move-preview').textContent,/2028-02-29 → 2028-03-04/);
+});
+
 test('invalid, unchanged or stale date proposals cannot move any deadline', t => {
   const editor = page(t);
   const {get,enter} = editor;

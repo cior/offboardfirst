@@ -278,7 +278,9 @@ The export is a snapshot. Change or remove imported events in your calendar app 
 
 Under **Move or export due dates**, choose **Move open due dates together**. All open deadlines start selected, even if you filtered the open work list by owner. Uncheck any dates that must stay fixed. Pick a new date for the earliest selected deadline, review the changes and choose **Apply new dates** or **Cancel**. Save a draft to keep the changes.
 
-For example, suppose both the file transfer and a billing renewal are due Friday. Uncheck billing and move the transfer to Monday. The renewal stays on Friday. A selected support deadline on the following Tuesday moves to Friday. The page counts calendar days, including weekends. You can also move dates earlier.
+For example, suppose both the file transfer and a billing renewal are due Friday. Uncheck billing and move the transfer to Monday. The renewal stays on Friday. A selected support deadline on the following Tuesday moves to Friday. By default, the page counts calendar days, including weekends. You can also move dates earlier.
+
+Choose **Count weekdays only (Monday–Friday)** to keep the same number of weekdays between deadlines. In the example above, moving the transfer from Friday to Monday shifts support from Tuesday to Wednesday. Weekday holidays still count. Uncheck any Saturday or Sunday deadlines to leave them fixed and choose a weekday for the new date. Each new move starts in calendar days.
 
 If your selection changes the earliest date, pick the new date again. Each move starts with all open deadlines selected. Completed sections and blank dates stay as they were. A section with an open item still counts as open even if all its checks are confirmed.
 
