@@ -137,9 +137,13 @@ Draft numbers follow the order of the files on the command line. Here, **Draft 2
 
 Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file. An invalid draft or the same file listed twice stops the entire report. Separate copies count separately.
 
-If you select two snapshots of one project, the same deadline can appear twice. Look for a warning such as “Drafts 1 and 3 may belong to the same project.” Check **Show filenames (private)** and choose the files again with just the latest snapshot. The CLI sends the warning to standard error. It stays out of copied agendas and calendar files.
+If you select two snapshots of one project, the same deadline can appear twice. Look for a warning such as “Drafts 1 and 3 may belong to the same project.” Expand **Show filenames (private)** and uncheck the older draft. Check it again to put it back. The other drafts keep their original numbers and calendar event IDs.
 
-The check uses the same matching rules as **Add confirmations only**. It requires a client and project name and compares the project type, client, project and agency. It runs before filtering. Matching names can also belong to distinct projects, so the tool keeps every draft you select.
+The agenda, calendar and warning update together. For example, if only drafts 1 and 3 have work due Friday, unchecking draft 1 removes Friday from **Dates shared across drafts**. Uncheck every draft and both exports pause until you include one again. Choosing a new set of files starts with all drafts included.
+
+In the CLI, leave out the older file’s `--draft` argument. The warning goes to standard error and stays out of copied agendas and calendar files.
+
+The check uses the same matching rules as **Add confirmations only**. It requires a client and project name and compares the project type, client, project and agency. It checks included drafts before applying the agenda filter. Matching names can also belong to distinct projects, so the tool never drops a draft automatically.
 
 ### Focus the meeting on deadlines or missing assignments
 

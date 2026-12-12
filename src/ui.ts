@@ -514,7 +514,11 @@ export function buildUi() {
 <button id="agenda-clear">Clear agenda</button>
 </div>
 <p id="agenda-warning" role="status"></p>
-<details id="agenda-key" hidden><summary>Show filenames (private)</summary><ul id="agenda-names"></ul></details>
+<details id="agenda-key" hidden>
+<summary>Show filenames (private)<span id="agenda-count"></span></summary>
+<small>Uncheck a draft to leave it out of the agenda and calendar. Draft numbers stay the same.</small>
+<ul id="agenda-names"></ul>
+</details>
 <pre id="agenda-preview" hidden></pre>
 <small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>
 <div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>

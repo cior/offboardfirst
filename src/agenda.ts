@@ -15,25 +15,34 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const status = byId('agenda-status');
   const warning = byId('agenda-warning');
   let groups: ReturnType<typeof kit.agendaInput>['groups'] = [];
+  let matches: number[][] = [];
   let events: ReturnType<typeof kit.agenda>['events'] = [];
   let calendarId = '';
   let generation = 0;
 
   function render() {
     if (!groups.length) return;
-    const valid = kit.validDate(date.value);
-    const view = valid ? kit.agenda(groups, date.value, focus.value) : undefined;
+    const unchecked = names.querySelectorAll<HTMLInputElement>('input:not(:checked)');
+    const excluded = new Set(Array.from(unchecked, box => Number(box.value)));
+    const included = groups.length - excluded.size;
+    byId('agenda-count').textContent = ` · ${included} of ${groups.length} included`;
+    warning.textContent = kit.agendaWarning(matches, excluded);
+    const valid = included > 0 && kit.validDate(date.value);
+    const view = valid ? kit.agenda(groups, date.value, focus.value, excluded) : undefined;
     events = view?.events ?? [];
     preview.textContent = view?.text ?? '';
     preview.hidden = copy.disabled = !valid;
     calendar.disabled = !valid || !events.length;
-    status.textContent = !valid ? 'Choose a valid meeting date.' : events.length
+    status.textContent = !included ? 'Include at least one draft under Show filenames (private).' :
+      !valid ? 'Choose a valid meeting date.' : events.length
       ? `Agenda ready to review. Calendar includes ${events.length} event${events.length === 1 ? '' : 's'}.`
       : 'Agenda ready to review. No open sections have due dates in this view.';
   }
   function clear() {
     generation++;
     groups = [];
+    matches = [];
+    byId('agenda-count').textContent = '';
     events = [];
     calendarId = '';
     picker.value = '';
@@ -57,7 +66,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     status.textContent = 'Calendar download requested. Import the file in your calendar app.';
   };
   date.oninput = date.onchange = render;
-  focus.onchange = render;
+  focus.onchange = names.onchange = render;
   picker.onchange = async () => {
     const files = Array.from(picker.files ?? []);
     clear();
@@ -80,10 +89,16 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
       }
     }
     groups = input.groups;
-    warning.textContent = input.warning();
+    matches = input.matches();
     files.forEach((file,i) => {
       const item = document.createElement('li');
-      item.textContent = `Draft ${i + 1} · ${file.name}`;
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = String(i + 1);
+      box.checked = true;
+      label.append(box, `Draft ${i + 1} · ${file.name}`);
+      item.append(label);
       names.append(item);
     });
     key.hidden = false;

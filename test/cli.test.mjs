@@ -383,5 +383,5 @@ test('agenda matching requires named projects and keeps distinct identities sepa
     Object.assign(saved.details,{client,project,agency});
     input.add(saved);
   }
-  assert.equal(input.warning(),'');
+  assert.equal(kit.agendaWarning(input.matches()),'');
 });

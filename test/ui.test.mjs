@@ -1753,3 +1753,73 @@ test('snapshot warning survives filtering and copying, then clears on reselectio
     assert.equal(warning.textContent,'');
   }
 });
+
+test('excluding a snapshot updates warnings, shared dates and exports without changing draft or event IDs', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor);
+  const preview = get('#agenda-preview'), calendar = get('#agenda-calendar');
+  const warning = get('#agenda-warning'), focus = get('#agenda-focus');
+  fill();
+  enter('due','2028-02-29');
+  enter('action','Private note');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const newer = JSON.parse(first);
+  newer.sections[0].due = '2028-03-01';
+  const current = get('#markdown').textContent;
+  await choose(first,JSON.stringify(newer),first);
+  const original = preview.textContent;
+  assert.match(warning.textContent,/Drafts 1, 2, and 3/);
+  calendar.click();
+  const ids = (await files[1].text).match(/^UID:.+$/gm);
+  assert.equal(ids.length,3);
+
+  get('#agenda-key').open = true;
+  const [one,two,three] = get('#agenda-names').querySelectorAll('input');
+  two.click();
+  assert.match(warning.textContent,/Drafts 1 and 3/);
+  assert.match(get('#agenda-count').textContent,/2 of 3 included/);
+  focus.value = 'shared';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.match(preview.textContent,/2 drafts · Showing 2 of 8 open sections/);
+  get('#copy-agenda').click();
+  const copied = w.getSelection().toString();
+  assert.deepEqual(copied.match(/^- Draft \d/gm),['- Draft 1','- Draft 3']);
+  assert.doesNotMatch(copied,/private|Acme|Northwind|refresh|2028-03-01|same project/i);
+  calendar.click();
+  const selected = await files[2].text;
+  assert.deepEqual(selected.match(/^UID:.+$/gm),ids.slice(0,2));
+  assert.match(selected,/SUMMARY:Draft 3:/);
+  assert.doesNotMatch(selected,/Draft 2|DTSTART;VALUE=DATE:20280301|private|Acme|Northwind|refresh/i);
+
+  one.click();
+  assert.equal(warning.textContent,'');
+  assert.match(preview.textContent,/1 draft · Showing 0 of 4 open sections/);
+  assert.equal(calendar.disabled,true);
+  three.click();
+  assert.equal(preview.textContent,'');
+  assert.equal(get('#copy-agenda').disabled,true);
+  assert.equal(calendar.disabled,true);
+  assert.match(get('#agenda-status').textContent,/Include at least one draft/);
+  focus.value = 'all';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.equal(preview.textContent,'');
+  three.click();
+  assert.equal(get('#copy-agenda').disabled,false);
+  calendar.click();
+  assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),[ids[1]]);
+  two.click();
+  one.click();
+  assert.equal(preview.textContent,original);
+  assert.equal(get('#markdown').textContent,current);
+
+  one.click();
+  await choose(first);
+  assert.equal(get('#agenda-names input').checked,true);
+  assert.match(get('#agenda-count').textContent,/1 of 1 included/);
+  get('#agenda-clear').click();
+  assert.equal(get('#agenda-count').textContent,'');
+  assert.equal(get('#agenda-names input'),null);
+});

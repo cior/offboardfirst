@@ -106,7 +106,7 @@ function main([command, ...args]: string[]) {
     const input = kit.agendaInput();
     drafts.forEach((path,i) => input.add(readDraft(path, kit, `Draft ${i + 1}`, seen)));
     const {text,events} = kit.agenda(input.groups, kit.reportDate(flags.get('as-of')), focus);
-    const warning = input.warning();
+    const warning = kit.agendaWarning(input.matches());
     if (warning) console.warn(warning);
     if (command === 'calendar') {
       if (!events.length) throw new Error('No open sections with due dates in this view.');

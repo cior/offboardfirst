@@ -269,19 +269,25 @@ export function createKit() {
       numbers.push(number);
       projects.set(key,numbers);
     }
-    function warning() {
-      const matches = [...projects.values()].filter(numbers => numbers.length > 1);
-      if (!matches.length) return '';
-      const list = new Intl.ListFormat('en');
-      return matches.map(numbers => `Drafts ${list.format(numbers.map(String))} may belong to the same project.`).join(' ') +
-        ' Each draft counts separately. Check that you selected only the latest file per project.';
+    function matches() {
+      return [...projects.values()].filter(numbers => numbers.length > 1);
     }
-    return {add, groups, warning};
+    return {add, groups, matches};
   }
-  function agenda(groups: ReturnType<typeof statusRows>[], today: string, focus = 'all') {
-    // Assign draft numbers and calendar IDs before filtering so they survive view changes.
+  function agendaWarning(matches: number[][], excluded: ReadonlySet<number> = new Set()) {
+    const active = matches.map(numbers => numbers.filter(n => !excluded.has(n))).filter(numbers => numbers.length > 1);
+    if (!active.length) return '';
+    const list = new Intl.ListFormat('en');
+    return active.map(numbers => `Drafts ${list.format(numbers.map(String))} may belong to the same project.`).join(' ') +
+      ' Each draft counts separately. Check that you selected only the latest file per project.';
+  }
+  function agenda(groups: ReturnType<typeof statusRows>[], today: string, focus = 'all',
+                  excluded: ReadonlySet<number> = new Set()) {
+    // Assign numbers and event IDs before exclusions. Only included drafts can share a deadline.
+    const count = groups.length - excluded.size;
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
-      .sort(byDeadline).map((row,index) => ({...row,index}));
+      .sort(byDeadline).map((row,index) => ({...row,index}))
+      .filter(row => !excluded.has(row.draft));
     let rows = all, label = '';
     if (focus === 'due') {
       label = ' · Overdue or due today';
@@ -307,7 +313,7 @@ export function createKit() {
     const undated = rows.filter(row => !row.date).length;
     const lines = [
       `Handoff agenda · ${today}${label}`,
-      `${groups.length} draft${groups.length === 1 ? '' : 's'} · ` +
+      `${count} draft${count === 1 ? '' : 's'} · ` +
         (focus === 'all' ? '' : `Showing ${rows.length} of `) +
         `${all.length} open section${all.length === 1 ? '' : 's'}` +
         ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`,
@@ -453,6 +459,6 @@ ${body.join('\n')}
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, sameProject, agendaInput, agenda, statusUpdate,
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, sameProject, agendaInput, agendaWarning, agenda, statusUpdate,
     draftLimit, draftFields, parseDraft, draftChanges, changeReport, deadlines, calendarId, calendar, message, bundle, handout, audit};
 }

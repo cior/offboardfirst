@@ -63,7 +63,8 @@ input:checked+span { color:var(--sub); text-decoration:line-through }
 #agenda .actions,#agenda-key,#copy-agenda,#meeting .actions { margin-top:14px }
 #agenda label { min-width:0; max-width:100% }
 #agenda-date,#first-due { display:block; width:100%; margin-top:6px; padding:10px; border:1px solid #b6c4bd; border-radius:7px }
-#agenda-names { overflow-wrap:anywhere }
+#agenda-names { overflow-wrap:anywhere; list-style:none; padding:0 }
+#agenda-names label { display:flex; gap:8px; padding:5px 0; cursor:pointer }
 #agenda-warning:not(:empty) { margin-top:14px; padding:12px; background:#fff3d6; color:#603c09; border-radius:8px }
 #agenda-status { margin-top:6px; font-size:14px }
 #hint { color:var(--sub); margin-top:10px }
