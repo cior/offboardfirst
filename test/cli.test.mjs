@@ -265,6 +265,42 @@ test('agenda merges open sections by date and keeps input order for ties without
   assert.match(agenda(...args.slice(2,4)).stdout,/1 draft · 0 open sections .*\nNo open work\n$/);
 });
 
+test('agenda and calendar include both endpoints of a planning range across drafts', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const first = draft('website'), second = draft('webapp');
+  first.sections[0].due = '2028-02-27';
+  first.sections[1].due = '2028-03-01';
+  first.sections[2].due = '2028-03-02';
+  second.sections[0].due = '2028-02-28';
+  Object.assign(second.sections[1],{due:'2028-02-29',owner:'Private team',action:'Private note'});
+  second.sections[1].items.forEach(item => item.checked = true);
+  second.sections[2].due = '2028-02-29';
+  second.sections[2].items.forEach(item => item.checked = true);
+  const args = [first,second].flatMap((file,i) => {
+    const path = join(dir,`private-${i}.json`);
+    writeFileSync(path,JSON.stringify(file));
+    return ['--draft',path];
+  });
+  args.push('--focus','range','--as-of','2028-02-28','--through','2028-03-01');
+  const report = run('agenda',...args);
+  assert.equal(report.status,0,report.stderr);
+  assert.equal(report.stdout,[
+    'Handoff agenda · Due 2028-02-28 through 2028-03-01',
+    '2 drafts · Showing 3 of 7 open sections',
+    '- Draft 2 · Due 2028-02-28 · Repository & asset transfer · 3 unchecked · Needs owner',
+    '- Draft 2 · Due 2028-02-29 · DNS, hosting & billing ownership · Open items',
+    '- Draft 1 · Due 2028-03-01 · DNS, hosting & billing ownership · 3 unchecked · Needs owner',
+    '',
+  ].join('\n'));
+  const out = join(dir,'dates.ics');
+  const result = run('calendar',...args,'--out',out);
+  assert.equal(result.status,0,result.stderr);
+  const events = readFileSync(out,'utf8');
+  assert.doesNotMatch(events,/private/i);
+  assert.deepEqual(events.match(/^DTSTART.+$/gm),['20280228','20280229','20280301'].map(day => 'DTSTART;VALUE=DATE:' + day));
+});
+
 test('agenda rejects repeated files, invalid dates and bad later drafts without a partial report', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
@@ -287,6 +323,9 @@ test('agenda rejects repeated files, invalid dates and bad later drafts without 
   reject(/Repeated file for Draft 2/,...input,'--draft',alias);
   reject(/Could not read Draft 2/,...input,'--draft',bad);
   reject(/YYYY-MM-DD/,...input,'--as-of','2027-02-29');
+  reject(/--through/,...input,'--focus','range');
+  reject(/--focus range/,...input,'--focus','due','--through','2028-02-29');
+  reject(/YYYY-MM-DD/,...input,'--focus','range','--through','2027-02-29');
   reject(/--focus/,...input,'--focus','private-invalid');
   reject(/Duplicate option/,...input,'--focus','due','--focus','gaps');
   reject(/Duplicate option/,...input,'--as-of','2028-01-01','--as-of','2028-01-02');
@@ -358,6 +397,8 @@ test('calendar requires a new output and a complete, valid selection with dated 
   reject(/Repeated file for Draft 2/,...input,...input,...output);
   reject(/Could not read Draft 2/,...input,'--draft',b,...output);
   reject(/only with --focus due/,...input,'--as-of','2028-03-01',...output);
+  reject(/earlier/,...input,'--focus','range','--as-of','2028-03-01','--through','2028-02-29',...output);
+  reject(/No open sections/,...input,'--focus','range','--as-of','2028-03-01','--through','2028-03-01',...output);
   reject(/--focus/,...input,'--focus','private-invalid',...output);
   reject(/YYYY-MM-DD/,...input,'--focus','due','--as-of','2028-02-30',...output);
   reject(/No open sections with due dates/,...input,'--focus','due','--as-of','2028-02-28',...output);

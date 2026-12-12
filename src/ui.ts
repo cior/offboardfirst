@@ -581,10 +581,13 @@ export function buildUi() {
 <select id="agenda-focus" autocomplete="off">
 <option value="all">All open sections</option>
 <option value="due">Due by meeting date</option>
+<option value="range">Due from meeting date through…</option>
 <option value="gaps">Missing owner or date</option>
 <option value="shared">Dates shared across drafts</option>
 <option value="overlaps">Same owner and date across drafts</option>
 </select></label>
+<label id="agenda-range" hidden>Through (inclusive)
+<input id="agenda-through" type="date" max="9999-12-31" autocomplete="off"></label>
 <button id="agenda-open">Choose drafts…</button>
 <input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>
 <button id="agenda-clear">Clear agenda</button>

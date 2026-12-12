@@ -291,7 +291,7 @@ export function createKit() {
       ' Each draft counts separately. Check that you selected only the latest file per project.';
   }
   function agenda(groups: ReturnType<typeof statusRows>[], today: string, focus = 'all',
-                  excluded: ReadonlySet<number> = new Set()) {
+                  excluded: ReadonlySet<number> = new Set(), through?: string) {
     // Assign numbers and event IDs before exclusions. Only included drafts can share a deadline.
     const count = groups.length - excluded.size;
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
@@ -301,6 +301,10 @@ export function createKit() {
     if (focus === 'due') {
       label = ' · Overdue or due today';
       rows = all.filter(row => row.date && row.date <= today);
+    } else if (focus === 'range') {
+      if (!through || !validDate(through)) throw new Error('Use --through YYYY-MM-DD with --focus range.');
+      if (through < today) throw new Error('--through cannot be earlier than the start date.');
+      rows = all.filter(row => row.date >= today && row.date <= through);
     } else if (focus === 'gaps') {
       label = ' · Missing owner or date';
       rows = all.filter(row => row.needsOwner || !row.date);
@@ -328,20 +332,23 @@ export function createKit() {
         return [{...row, text:`Overlap ${number} · ${row.text}`}];
       });
     } else if (focus !== 'all') {
-      throw new Error('Choose all, due, gaps, shared or overlaps for --focus.');
+      throw new Error('Choose all, due, range, gaps, shared or overlaps for --focus.');
     }
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;
     const undated = rows.filter(row => !row.date).length;
     const lines = [
-      `Handoff agenda · ${today}${label}`,
+      focus === 'range' ? `Handoff agenda · Due ${today} through ${through}` : `Handoff agenda · ${today}${label}`,
       `${count} draft${count === 1 ? '' : 's'} · ` +
         (focus === 'all' ? '' : `Showing ${rows.length} of `) +
         `${all.length} open section${all.length === 1 ? '' : 's'}` +
-        ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`,
+        (focus === 'range' ? '' : ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`),
     ];
     if (!rows.length) lines.push(all.length ? 'No matching open sections' : 'No open work');
-    for (const {draft,date,text} of rows) lines.push(`- Draft ${draft} · ${timing(date, today)} · ${text}`);
+    for (const {draft,date,text} of rows) {
+      const when = focus === 'range' ? `Due ${date}` : timing(date, today);
+      lines.push(`- Draft ${draft} · ${when} · ${text}`);
+    }
     const events = rows.filter(row => row.date).map(({draft,date,title,index}) =>
       ({index, summary:`Draft ${draft}: ${title}`, due:date}));
     return {text:lines.join('\n'), events};

@@ -8,8 +8,8 @@ const help = `offboardfirst — offline project handoffs
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst work --draft FILE [--owner NAME | --unassigned] [--format text|markdown] --out FILE
-  offboardfirst agenda --draft FILE [--draft FILE ...] [--focus all|due|gaps|shared|overlaps] [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst calendar --draft FILE [--draft FILE ...] [--focus all|due|gaps|shared|overlaps] --out deadlines.ics
+  offboardfirst agenda --draft FILE [--draft FILE ...] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
+  offboardfirst calendar --draft FILE [--draft FILE ...] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
@@ -23,8 +23,9 @@ Status summarizes a saved draft as of today or a chosen date.
 Agenda numbers drafts in input order and lists open sections by deadline.
 Calendar saves dated open sections as all-day events numbered by draft.
 Both commands warn on stderr when multiple files appear to describe one project.
-For both commands, --focus due includes overdue work and work due today.
-Use --as-of YYYY-MM-DD to set that cutoff. Calendar accepts it only with --focus due.
+Both default to --focus all. Use --focus due for work due on or before the meeting date.
+Use --focus range --through YYYY-MM-DD for deadlines from the meeting date through that day, inclusive.
+Use --as-of YYYY-MM-DD to set the meeting date (default today). Calendar accepts it only for due or range.
 Use --focus gaps for sections missing an owner or date. Calendars omit undated work.
 Use --focus shared for dates with open work due in at least two drafts.
 Use --focus overlaps for the same owner and due date in at least two drafts.
@@ -41,8 +42,8 @@ const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
   work: ['draft', 'owner', 'unassigned', 'format', 'out'],
-  agenda: ['draft', 'as-of', 'focus', 'out'],
-  calendar: ['draft', 'as-of', 'focus', 'out'],
+  agenda: ['draft', 'as-of', 'through', 'focus', 'out'],
+  calendar: ['draft', 'as-of', 'through', 'focus', 'out'],
   compare: ['before', 'after', 'out'],
   handout: ['draft', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
@@ -108,14 +109,18 @@ function main([command, ...args]: string[]) {
   if (multiple) {
     if (!drafts.length) throw new Error('--draft is required.');
     const focus = flags.get('focus');
+    if (flags.has('through') && focus !== 'range') throw new Error('Use --through only with --focus range.');
     if (command === 'calendar') {
       required('out');
-      if (flags.has('as-of') && focus !== 'due') throw new Error('Calendar accepts --as-of only with --focus due.');
+      if (flags.has('as-of') && focus !== 'due' && focus !== 'range') {
+        throw new Error('Calendar accepts --as-of only with --focus due or --focus range.');
+      }
     }
     const seen = new Set<string>();
     const input = kit.agendaInput();
     drafts.forEach((path,i) => input.add(readDraft(path, kit, `Draft ${i + 1}`, seen)));
-    const {text,events} = kit.agenda(input.groups, kit.reportDate(flags.get('as-of')), focus);
+    const meetingDate = kit.reportDate(flags.get('as-of'));
+    const {text,events} = kit.agenda(input.groups, meetingDate, focus, undefined, flags.get('through'));
     const warning = kit.agendaWarning(input.matches());
     if (warning) console.warn(warning);
     if (command === 'calendar') {

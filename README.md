@@ -153,6 +153,7 @@ Under **Include in agenda and calendar**, choose which open sections to discuss.
 | --- | --- | --- |
 | All open sections | `--focus all` (default) | Every open section |
 | Due by meeting date | `--focus due` | Overdue or due on the meeting date |
+| Due from meeting date through… | `--focus range --through YYYY-MM-DD` | Deadlines from the meeting date through the chosen end date, including both days |
 | Missing owner or date | `--focus gaps` | Missing either field or both, including future deadlines without owners |
 | Dates shared across drafts | `--focus shared` | All open sections due on a day when at least two drafts have work due |
 | Same owner and date across drafts | `--focus overlaps` | Open sections assigned to the same owner on the same day in at least two drafts |
@@ -170,6 +171,17 @@ To spot busy handoff days, choose **Dates shared across drafts**. If two website
 node dist/cli.js agenda --draft site.json --draft app.json --focus shared
 node dist/cli.js calendar --draft site.json --draft app.json --focus shared --out shared-dates.ics
 ```
+
+### Plan one week of handoffs
+
+Set **Meeting date** to Monday, choose **Due from meeting date through…** and set **Through (inclusive)** to Friday. The agenda and calendar show only open sections due that workweek. Earlier overdue work and sections without dates stay out of both exports. Use the same date twice to plan a single day.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --focus range --as-of 2028-02-28 --through 2028-03-03
+node dist/cli.js calendar --draft site.json --draft app.json --focus range --as-of 2028-02-28 --through 2028-03-03 --out week.ics
+```
+
+The start date defaults to today. The end date is required and must be on or after the start date. If nothing matches, the agenda says so and no calendar file is created.
 
 ### Spot competing deadlines for one team
 
@@ -291,7 +303,7 @@ node dist/cli.js calendar --draft site.json --draft app.json --out deadlines.ics
 node dist/cli.js calendar --draft site.json --draft app.json --focus due --as-of 2028-02-29 --out due.ics
 ```
 
-The calendar command accepts `--as-of` only with `--focus due`. The cutoff defaults to today. With `--focus gaps`, only dated sections missing an owner become events. Use the text agenda to see undated work.
+The calendar command uses `--as-of` as the cutoff for `--focus due` or the first day for `--focus range`. Both default to today. With `--focus gaps`, only dated sections missing an owner become events. Use the text agenda to see undated work.
 
 The command requires a new output file. If a draft is invalid, a file is repeated or no matching section has a due date, it writes nothing. Each command run or new file selection creates fresh event IDs. Import the snapshot only once to avoid duplicates.
 

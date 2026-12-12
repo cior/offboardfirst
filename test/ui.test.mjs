@@ -1862,6 +1862,56 @@ test('agenda filters update copy and calendar together without renumbering match
   assert.equal(preview.textContent,'');
 });
 
+test('meeting ranges allow a single day and clear stale exports when dates become invalid', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  const focus = get('#agenda-focus'), start = get('#agenda-date'), end = get('#agenda-through');
+  const preview = get('#agenda-preview'), copy = get('#copy-agenda'), calendar = get('#agenda-calendar');
+  const change = (field,value) => {
+    field.value = value;
+    field.dispatchEvent(new w.Event(field === focus ? 'change' : 'input'));
+  };
+  enter('due','2028-02-28');
+  enter('due','2028-02-29',1);
+  enter('due','2028-03-01',2);
+  get('#draft-save').click();
+  await agendaPicker(editor)(await files[0].text);
+  change(start,'2028-02-29');
+  calendar.click();
+  const ids = (await files[1].text).match(/^UID:.+$/gm);
+  change(focus,'range');
+  assert.equal(get('#agenda-range').hidden,false);
+  assert.equal(end.min,start.value);
+  function blocked() {
+    assert.match(get('#agenda-status').textContent,/end date on or after/);
+    assert.equal(preview.textContent,'');
+    assert.equal(copy.disabled,true);
+    assert.equal(calendar.disabled,true);
+  }
+  blocked();
+  change(end,start.value);
+  assert.match(preview.textContent,/Showing 1 of 4 open sections\n- Draft 1 · Due 2028-02-29 · DNS/);
+  copy.click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  assert.deepEqual((await files[2].text).match(/^UID:.+$/gm),[ids[1]]);
+  change(start,'2028-03-01');
+  blocked();
+  change(end,'2028-03-04');
+  assert.match(preview.textContent,/Draft 1 · Due 2028-03-01/);
+  change(end,'');
+  blocked();
+  change(focus,'all');
+  assert.equal(get('#agenda-range').hidden,true);
+  assert.equal(calendar.disabled,false);
+  change(focus,'range');
+  change(end,'2028-03-04');
+  get('#agenda-clear').click();
+  assert.equal(end.value,'');
+  assert.equal(get('#agenda-range').hidden,true);
+});
+
 test('shared dates require open work in distinct drafts and retain every matching calendar event', async t => {
   const editor = page(t);
   const {get,w,enter} = editor;

@@ -6,6 +6,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const byId = (id: string) => document.getElementById(id)!;
   const picker = byId('agenda-files') as HTMLInputElement;
   const date = byId('agenda-date') as HTMLInputElement;
+  const through = byId('agenda-through') as HTMLInputElement;
   const focus = byId('agenda-focus') as HTMLSelectElement;
   const key = byId('agenda-key') as HTMLDetailsElement;
   const names = byId('agenda-names');
@@ -22,22 +23,27 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
 
   function render() {
     byId('agenda-overlaps').hidden = focus.value !== 'overlaps';
+    const range = focus.value === 'range';
+    byId('agenda-range').hidden = !range;
+    through.min = date.value;
     if (!groups.length) return;
     const unchecked = names.querySelectorAll<HTMLInputElement>('input:not(:checked)');
     const excluded = new Set(Array.from(unchecked, box => Number(box.value)));
     const included = groups.length - excluded.size;
     byId('agenda-count').textContent = ` · ${included} of ${groups.length} included`;
     warning.textContent = kit.agendaWarning(matches, excluded);
-    const valid = included > 0 && kit.validDate(date.value);
-    const view = valid ? kit.agenda(groups, date.value, focus.value, excluded) : undefined;
+    const problem = !included ? 'Include at least one draft under Show filenames (private).' :
+      !kit.validDate(date.value) ? 'Choose a valid meeting date.' :
+      range && (!kit.validDate(through.value) || through.value < date.value)
+        ? 'Choose an end date on or after the meeting date.' : '';
+    const view = problem ? undefined : kit.agenda(groups, date.value, focus.value, excluded, through.value);
     events = view?.events ?? [];
     preview.textContent = view?.text ?? '';
-    preview.hidden = copy.disabled = !valid;
-    calendar.disabled = !valid || !events.length;
-    status.textContent = !included ? 'Include at least one draft under Show filenames (private).' :
-      !valid ? 'Choose a valid meeting date.' : events.length
+    preview.hidden = copy.disabled = !view;
+    calendar.disabled = !events.length;
+    status.textContent = problem || (events.length
       ? `Agenda ready to review. Calendar includes ${events.length} event${events.length === 1 ? '' : 's'}.`
-      : 'Agenda ready to review. No open sections have due dates in this view.';
+      : 'Agenda ready to review. No open sections have due dates in this view.');
   }
   function clear() {
     generation++;
@@ -55,6 +61,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   function reset() {
     clear();
     date.value = kit.reportDate();
+    through.value = '';
     focus.value = 'all';
     render();
   }
@@ -67,7 +74,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     download(kit.calendar(events, calendarId), 'text/calendar', 'handoff-agenda.ics');
     status.textContent = 'Calendar download requested. Import the file in your calendar app.';
   };
-  date.oninput = date.onchange = render;
+  date.oninput = date.onchange = through.oninput = through.onchange = render;
   focus.onchange = names.onchange = render;
   picker.onchange = async () => {
     const files = Array.from(picker.files ?? []);
