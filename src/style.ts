@@ -30,9 +30,9 @@ progress { display:block; width:100%; height:10px; margin:18px 0 24px; accent-co
 #groups section+section { border-top:1px solid var(--line); margin-top:14px; padding-top:20px }
 #groups section>label { display:flex; gap:12px; padding:7px 0; font-size:15px }
 #groups details { margin:8px 0; font-size:14px }
-#work-review { border-top:1px solid var(--line); margin-top:18px; padding-top:18px }
-#work-empty { margin:14px 0 }
-#work-status:not(:empty) { margin-top:6px }
+#work-review,#date-review { border-top:1px solid var(--line); margin-top:18px; padding-top:18px }
+#work-empty,#dates-empty { margin:14px 0 }
+#work-status:not(:empty),#date-status:not(:empty) { margin-top:6px }
 .follow-up { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); column-gap:12px }
 .follow-up label { min-width:0; margin-top:10px }
 .follow-up label:last-child { grid-column:1/-1 }

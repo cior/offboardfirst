@@ -12,17 +12,22 @@ function mount(kit: ReturnType<typeof createKit>) {
   const workStatus = byId('work-status');
   const work = byId('work');
   const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
+  const downloadDates = byId('download-dates') as HTMLButtonElement;
+  const dateStatus = byId('date-status');
   const preview = byId('preview') as HTMLTextAreaElement;
   let activePreset = '';
+  let handoffId = '';
   let revision = 0;
 
   function refresh() {
     revision++;
     status.textContent = '';
     workStatus.textContent = '';
+    dateStatus.textContent = '';
     const key = kit.preset(value('preset'));
     if (activePreset !== key) {
       activePreset = key;
+      handoffId = '';
       panel.replaceChildren();
       kit.sections(key).forEach((group,i) => {
         const section = document.createElement('section');
@@ -61,6 +66,12 @@ function mount(kit: ReturnType<typeof createKit>) {
     copyWork.disabled = !openWork;
     byId('work-empty').hidden = Boolean(openWork);
     byId('work-summary').textContent = openWork ? 'Review and copy open work' : 'No open work';
+    const events = kit.deadlines(key, checked, followUps);
+    byId('date-summary').textContent = `Export due dates (${events.length})`;
+    byId('dates').textContent = events.map(event => `${event.due}  ${event.summary}`).join('\n');
+    byId('dates').hidden = !events.length;
+    byId('dates-empty').hidden = Boolean(events.length);
+    downloadDates.disabled = !events.length;
     const progress = byId('progress') as HTMLProgressElement;
     progress.max = boxes.length;
     progress.value = checked.size;
@@ -74,6 +85,7 @@ function mount(kit: ReturnType<typeof createKit>) {
     byId('hint').hidden = ready;
     preview.value = ready ? kit.message(fields) : '';
     byId('markdown').textContent = ready ? kit.bundle(key, fields, checked, followUps) : '';
+    return events;
   }
   form.addEventListener('submit', event => event.preventDefault());
   document.addEventListener('input', refresh);
@@ -112,18 +124,28 @@ function mount(kit: ReturnType<typeof createKit>) {
   bindCopy(copyWork, work, 'Open work copied.', workStatus);
   bindCopy(document.querySelector('[data-copy="bundle"]')!, byId('markdown'), 'Markdown copied.');
   bindCopy(document.querySelector('[data-copy="message"]')!, preview, 'Message copied.');
-  byId('download').onclick = () => {
-    refresh();
-    const text = byId('markdown').textContent;
-    if (!text) return;
-    const url = URL.createObjectURL(new Blob([text], {type:'text/markdown;charset=utf-8'}));
+  function download(text: string, type: string, name: string) {
+    const url = URL.createObjectURL(new Blob([text], {type:`${type};charset=utf-8`}));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'project-handoff.md';
+    link.download = name;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  downloadDates.onclick = () => {
+    const events = refresh();
+    if (!events.length) return;
+    handoffId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
+    download(kit.calendar(events, handoffId), 'text/calendar', 'handoff-dates.ics');
+    dateStatus.textContent = 'Calendar download requested. Import the file in your calendar app.';
+  };
+  byId('download').onclick = () => {
+    refresh();
+    const text = byId('markdown').textContent;
+    if (!text) return;
+    download(text, 'text/markdown', 'project-handoff.md');
     status.textContent = 'Markdown download requested.';
   };
   byId('note').textContent = kit.disclaimer;
@@ -168,7 +190,7 @@ export function buildUi() {
 <small>Included in Markdown and the open work list. Leave out passwords and access codes.</small>
 <div class="follow-up">
 <label>Owner<input name="owner" autocomplete="off" placeholder="e.g. Project lead"></label>
-<label>Due date<input name="due" type="date" autocomplete="off"></label>
+<label>Due date<input name="due" type="date" max="9999-12-31" autocomplete="off"></label>
 <label>Open items<input name="action" autocomplete="off" placeholder="What still needs to happen?"></label>
 </div>
 </details>
@@ -181,6 +203,14 @@ export function buildUi() {
 <p id="work-empty" hidden>All checks are confirmed and no open items remain.</p>
 <button data-copy="work" disabled>Copy open work</button>
 <div role="status" id="work-status"></div>
+</details>
+<details id="date-review">
+<summary id="date-summary">Export due dates</summary>
+<small>One all-day event per dated section with open work. The file leaves out names and notes. Imported events won't update automatically.</small>
+<p id="dates-empty">Add a due date under a follow-up with open work.</p>
+<pre id="dates" hidden></pre>
+<button id="download-dates" disabled>Download calendar (.ics)</button>
+<div role="status" id="date-status"></div>
 </details>
 </article>
 </div>

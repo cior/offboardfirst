@@ -185,27 +185,112 @@ test('clipboard fallback selects the content for manual copying', t => {
   assert.equal(w.getSelection().toString(),get('#markdown').textContent);
   assert.match(get('#status').textContent,/Clipboard unavailable/);
 });
-test('download is click-only and includes current checklist state', async t => {
-  const {get,fill,w,enter} = page(t);
-  let file, name;
+function captureDownloads(w) {
+  const files = [];
+  let file;
   w.URL.createObjectURL = blob => {file=blob; return 'blob:local';};
   w.URL.revokeObjectURL = () => {};
-  w.HTMLAnchorElement.prototype.click = function() {name=this.download;};
+  w.HTMLAnchorElement.prototype.click = function() {
+    const text = new Promise((resolve,reject) => {
+      const reader = new w.FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsText(file);
+    });
+    files.push({name:this.download, type:file.type, text});
+  };
+  return files;
+}
+test('download is click-only and includes current checklist state', async t => {
+  const {get,fill,w,enter} = page(t);
+  const files = captureDownloads(w);
   fill();
   get('#groups input').click();
   enter('action','Send source files');
-  assert.equal(file,undefined);
+  assert.equal(files.length,0);
   get('#download').click();
-  assert.equal(name,'project-handoff.md');
-  const text = await new Promise((resolve,reject) => {
-    const reader = new w.FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsText(file);
-  });
+  assert.equal(files[0].name,'project-handoff.md');
+  assert.equal(files[0].type,'text/markdown;charset=utf-8');
+  const text = await files[0].text;
   assert.equal(text,get('#markdown').textContent);
   assert.match(text,/- \[x\]/);
   assert.match(text,/Send source files/);
+});
+test('calendar preview tracks open work even without project details', t => {
+  const {get,enter,w} = page(t);
+  const button = get('#download-dates');
+  assert.equal(button.disabled,true);
+  enter('due','2028-02-29');
+  assert.equal(button.disabled,false);
+  assert.equal(get('#dates').textContent,'2028-02-29  Handoff: Repository & asset transfer');
+  for (const box of w.document.querySelectorAll('#groups section:first-child input[type=checkbox]')) box.click();
+  enter('owner','Studio');
+  assert.equal(button.disabled,true);
+  assert.equal(get('#dates').textContent,'');
+  assert.equal(get('#dates-empty').hidden,false);
+  enter('action','Send logo');
+  assert.equal(button.disabled,false);
+  enter('action',' ');
+  assert.equal(button.disabled,true);
+  get('#groups input').click();
+  assert.equal(button.disabled,false);
+  enter('due','');
+  assert.equal(button.disabled,true);
+});
+test('calendar exports dated open sections in order without free text or invitations', async t => {
+  const {get,enter,w,fill} = page(t);
+  const files = captureDownloads(w);
+  fill();
+  enter('contact','Private desk');
+  enter('warranty','Extended coverage');
+  enter('owner','Design lead');
+  enter('action','Send logo');
+  enter('due','2028-03-01');
+  const billing = get('#group-1').parentElement.querySelector('[name=due]');
+  billing.value = '2028-02-29';
+  billing.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(get('#dates').textContent,
+    '2028-02-29  Handoff: DNS, hosting & billing ownership\n2028-03-01  Handoff: Repository & asset transfer');
+  assert.equal(files.length,0);
+  get('#download-dates').click();
+  assert.equal(files[0].name,'handoff-dates.ics');
+  assert.equal(files[0].type,'text/calendar;charset=utf-8');
+  const text = await files[0].text;
+  assert.ok(text.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'));
+  assert.ok(text.endsWith('END:VEVENT\r\nEND:VCALENDAR\r\n'));
+  const lines = text.split('\r\n');
+  assert.ok(lines.every(line => !/[\r\n]/.test(line) && Buffer.byteLength(line) <= 75));
+  assert.equal(lines.filter(line => line === 'BEGIN:VEVENT').length,2);
+  assert.equal(lines.filter(line => /^DTSTAMP:\d{8}T\d{6}Z$/.test(line)).length,2);
+  assert.deepEqual(lines.filter(line => line.startsWith('DTSTART')),[
+    'DTSTART;VALUE=DATE:20280229','DTSTART;VALUE=DATE:20280301']);
+  assert.deepEqual(lines.filter(line => line.startsWith('SUMMARY')),[
+    'SUMMARY:Handoff: DNS\\, hosting & billing ownership','SUMMARY:Handoff: Repository & asset transfer']);
+  assert.doesNotMatch(text,/Acme Bakery|Northwind Studio|Site refresh|Private desk|Extended coverage|Design lead|Send logo|ATTENDEE|ORGANIZER|VALARM|METHOD/);
+  assert.match(get('#date-status').textContent,/download requested/);
+  const ids = lines.filter(line => line.startsWith('UID:'));
+  assert.equal(new Set(ids).size,2);
+  billing.value = '';
+  enter('due','2028-04-01');
+  get('#download-dates').click();
+  const revised = await files[1].text;
+  assert.deepEqual(revised.match(/^UID:.+$/gm),[ids[1]]);
+  assert.match(revised,/DATE:20280401/);
+  for (const reset of [() => enter('preset','webapp'), () => get('#clear').click()]) {
+    reset();
+    assert.equal(get('#dates').textContent,'');
+    assert.equal(get('#date-status').textContent,'');
+    assert.equal(get('#download-dates').disabled,true);
+    enter('due','2028-04-01');
+    get('#download-dates').click();
+    assert.ok(!(await files.at(-1).text).includes(ids[1]));
+  }
+});
+test('calendar omits impossible or malformed dates without moving them to another day', () => {
+  const kit = createKit();
+  for (const due of ['2027-02-29','2027-13-01','2027-04-31','0000-01-01','10000-01-01','2027-01-01\nExtra']) {
+    assert.deepEqual(kit.deadlines('website',new Set(),[{due}]),[]);
+  }
 });
 test('clearing required inputs or resetting removes stale output', t => {
   const {get,fill,enter} = page(t);

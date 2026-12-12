@@ -73,21 +73,44 @@ export function createKit() {
       ]},
     ];
   }
-  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
-    const groups: string[] = [];
+  function openSections(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+    const groups = [];
     for (const [i, group] of sections(key).entries()) {
       const remaining = group.items.filter((_, j) => !checked.has(`${i}-${j}`));
       const followUp = followUps[i];
       const action = clean(followUp?.action);
       if (!remaining.length && !action) continue;
-      const lines = [group.title, ...remaining.map(item => `- ${item}`)];
-      if (action) lines.push(`- ${action}`);
-      const owner = clean(followUp?.owner), due = clean(followUp?.due);
+      if (action) remaining.push(action);
+      groups.push({index:i, title:group.title, remaining, owner:clean(followUp?.owner), due:clean(followUp?.due)});
+    }
+    return groups;
+  }
+  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+    return openSections(key, checked, followUps).map(({title, remaining, owner, due}) => {
+      const lines = [title, ...remaining.map(item => `- ${item}`)];
       if (owner) lines.push(`Owner: ${owner}`);
       if (due) lines.push(`Due: ${due}`);
-      groups.push(lines.join('\n'));
+      return lines.join('\n');
+    }).join('\n\n');
+  }
+  function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+    // Only fixed section titles and validated dates cross into the calendar.
+    return openSections(key, checked, followUps).flatMap(({index, title, due}) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due.startsWith('0000')) return [];
+      const date = new Date(due);
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== due) return [];
+      return [{index, summary:`Handoff: ${title}`, due}];
+    }).sort((a,b) => a.due.localeCompare(b.due));
+  }
+  function calendar(events: ReturnType<typeof deadlines>, handoffId: string) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Offboardfirst//Handoff//EN'];
+    for (const {index, summary, due} of events) {
+      lines.push('BEGIN:VEVENT', `UID:${handoffId}-${index}@offboardfirst.invalid`, `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${due.replaceAll('-', '')}`, 'TRANSP:TRANSPARENT',
+        `SUMMARY:${summary.replace(/[\\,;]/g, '\\$&')}`, 'END:VEVENT');
     }
-    return groups.join('\n\n');
+    return [...lines, 'END:VCALENDAR', ''].join('\r\n');
   }
   function message(d: Details) {
     const coverage = clean(d.warranty);
@@ -137,5 +160,5 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openWork, message, bundle, audit};
+  return {disclaimer, presets, preset, sections, openWork, deadlines, calendar, message, bundle, audit};
 }

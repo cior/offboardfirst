@@ -33,6 +33,14 @@ Choose **Review and copy open work** below the checklist to prepare a plain-text
 
 For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
 
+## Put due dates on your calendar
+
+Set a **Due date** under **Add follow-up**, then open **Export due dates** below the checklist. Review the dates and choose **Download calendar (.ics)**. Import `handoff-dates.ics` into your calendar app.
+
+Each dated section with an unchecked task or an open item gets one all-day event. The preview lists events in date order. Event titles use the checklist section, so you can add a project label after import if needed. Client and agency names, project details, owners and notes stay out of the file.
+
+The export is a snapshot. Change or remove imported events in your calendar app and set any alerts there. Importing again may create duplicates.
+
 ## Command line
 
 The examples use the local build. Optionally run `npm link` to use `offboardfirst` in place of `node dist/cli.js`. There is no npm release required.
