@@ -71,6 +71,26 @@ node dist/cli.js status --draft offboardfirst-draft.json --as-of 2028-02-29 --ou
 
 The reporting date defaults to your local day. It changes how deadlines are labeled. Checks and open items always reflect the saved snapshot. The command leaves the draft untouched and rejects files that fail the page's size or checklist checks.
 
+### Plan a meeting across projects
+
+Use `agenda` with one saved draft per project. Give each file its own `--draft` flag. You can mix websites, web apps and retainers.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --as-of 2028-02-29
+```
+
+```text
+Handoff agenda · 2028-02-29
+2 drafts · 3 open sections · 1 overdue · 1 due today · 1 undated
+- Draft 2 · Overdue (2028-02-28) · Repository & asset transfer · 1 unchecked · Needs owner
+- Draft 1 · Due today · Post-launch support & warranty · Open items
+- Draft 1 · Needs date · DNS, hosting & billing ownership · 1 unchecked · Needs owner
+```
+
+Draft numbers follow the order of the files on the command line. Here, **Draft 2** is `app.json` even though its deadline comes first. The agenda omits filenames, names, notes and task wording. It counts sections with unchecked tasks or open items. Ties follow input order, with undated work last.
+
+Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file. An invalid draft or the same file listed twice stops the entire report. Separate copies count separately, so choose only the latest snapshot of each project.
+
 ### See what changed since the last handoff meeting
 
 Save a draft before the meeting and another afterward. Give the earlier file to `--before` and the later file to `--after`. Check that both belong to the same project. The command checks the project type and checklist wording, but it can't verify the client's identity or the order of the files.
@@ -134,6 +154,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | --- | --- |
 | `audit` | Five day-one checks to print or paste into a ticket |
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
+| `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
 | `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |
 | `bundle` | Markdown checklist, editable support summary and client message |
 | `message` | Plain text to review and send yourself |

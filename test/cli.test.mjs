@@ -1,13 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createKit} from '../dist/core.js';
 
 const base = ['--client','Acme Bakery','--agency','Northwind Studio'];
 const run = (...args) => spawnSync(process.execPath, ['dist/cli.js', ...args], {encoding:'utf8'});
+
+function draft(preset) {
+  const kit = createKit();
+  return {
+    format:'offboardfirst-v1', preset,
+    details:Object.fromEntries(kit.draftFields.map(name => [name,'Private'])),
+    sections:kit.sections(preset).map(({title,items}) => ({
+      title, owner:'', due:'', action:'', items:items.map(text => ({text,checked:false})),
+    })),
+  };
+}
 
 for (const [preset, detail] of [['website', 'licensed media'], ['webapp', 'deployment runbook'], ['retainer', 'final report']]) {
   test(`${preset} bundle contains editable tasks and client message`, () => {
@@ -53,21 +64,80 @@ test('status rejects unreadable and malformed drafts without printing input or c
     assert.equal(existsSync(out),false);
   }
 });
+test('agenda merges open sections by date and keeps input order for ties without revealing free text', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const first = draft('website'), second = draft('retainer'), third = draft('webapp');
+  for (const file of [first,second,third]) {
+    for (const section of file.sections) section.items.forEach(item => item.checked = true);
+  }
+  Object.assign(first.sections[0],{owner:'Private team',action:'Private note',due:'2028-02-29'});
+  first.sections[1].items[0].checked = false;
+  first.sections[2].due = '2028-01-01'; // No open work in this section.
+  first.sections[3].items[1].checked = false;
+  first.sections[3].due = '2028-03-01';
+  third.sections[0].items[0].checked = false;
+  third.sections[0].due = '2028-02-28';
+  third.sections[3].items[2].checked = false;
+  third.sections[3].due = '2028-02-29';
+  const args = [first,second,third].flatMap((file,i) => {
+    const path = join(dir,`private-${i}.json`);
+    writeFileSync(path,JSON.stringify(file));
+    return ['--draft',path];
+  });
+  const agenda = (...extra) => run('agenda','--as-of','2028-02-29',...extra);
+  const expected = [
+    'Handoff agenda · 2028-02-29',
+    '3 drafts · 5 open sections · 1 overdue · 2 due today · 1 undated',
+    '- Draft 3 · Overdue (2028-02-28) · Repository & asset transfer · 1 unchecked · Needs owner',
+    '- Draft 1 · Due today · Repository & asset transfer · Open items',
+    '- Draft 3 · Due today · Post-launch support & warranty · 1 unchecked · Needs owner',
+    '- Draft 1 · Due 2028-03-01 · Post-launch support & warranty · 1 unchecked · Needs owner',
+    '- Draft 1 · Needs date · DNS, hosting & billing ownership · 1 unchecked · Needs owner',
+    '',
+  ].join('\n');
+  const result = agenda(...args);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,expected);
+  assert.equal(result.stderr,'');
+  const out = join(dir,'agenda.txt');
+  assert.equal(agenda(...args,'--out',out).status,0);
+  assert.equal(agenda(...args.slice(2,4),'--out',out).status,2);
+  assert.equal(readFileSync(out,'utf8'),expected);
+  assert.match(agenda(...args.slice(2,4)).stdout,/1 draft · 0 open sections .*\nNo open work\n$/);
+});
+
+test('agenda rejects repeated files, invalid dates and bad later drafts without a partial report', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'private.json'), alias = join(dir,'private-copy.json');
+  const bad = join(dir,'private-bad.json'), out = join(dir,'agenda.txt');
+  writeFileSync(path,JSON.stringify(draft('retainer')));
+  linkSync(path,alias);
+  writeFileSync(bad,'Private text');
+  const input = ['--draft',path];
+  function reject(reason,...args) {
+    const result = run('agenda',...args,'--out',out);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,/private/i);
+    assert.equal(existsSync(out),false);
+  }
+  reject(/--draft is required/);
+  reject(/Repeated file for Draft 2/,...input,...input);
+  reject(/Repeated file for Draft 2/,...input,'--draft',alias);
+  reject(/Could not read Draft 2/,...input,'--draft',bad);
+  reject(/YYYY-MM-DD/,...input,'--as-of','2027-02-29');
+  reject(/Duplicate option/,...input,'--as-of','2028-01-01','--as-of','2028-01-02');
+  assert.equal(run('status',...input,...input).status,2);
+});
+
 test('compare rejects missing, incompatible and altered drafts before writing a report', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   const before = join(dir,'private-before.json'), after = join(dir,'private-after.json');
   const out = join(dir,'changes.txt');
-  const kit = createKit();
-  function draft(preset) {
-    return {
-      format:'offboardfirst-v1', preset,
-      details:Object.fromEntries(kit.draftFields.map(name => [name,'Private'])),
-      sections:kit.sections(preset).map(({title,items}) => ({
-        title, owner:'', due:'', action:'', items:items.map(text => ({text,checked:false})),
-      })),
-    };
-  }
   const first = draft('website');
   writeFileSync(before,JSON.stringify(first));
   const compare = (...args) => run('compare',...args,'--out',out);

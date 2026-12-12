@@ -183,15 +183,16 @@ export function createKit() {
     return {groups,confirmed,reopened,cleared};
   }
 
-  function statusUpdate(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], now: Date | string = new Date()) {
+  function reportDate(now: Date | string = new Date()) {
     // Due dates are local calendar days. UTC can be a day ahead or behind.
     const today = typeof now === 'string' ? now : [now.getFullYear(), now.getMonth() + 1, now.getDate()]
       .map((part,i) => String(part).padStart(i ? 2 : 4,'0')).join('-');
     if (!validDate(today)) throw new Error('Expected a valid date in YYYY-MM-DD format.');
-    const total = sections(key).reduce((sum, group) => sum + group.items.length, 0);
-    const lines = [`Handoff status · ${today}`, `${checked.size} of ${total} checks confirmed`];
+    return today;
+  }
+  function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], today: string) {
     // Only fixed labels, counts and valid dates belong in the shared update.
-    const rows = openSections(key, checked, followUps).map(({title, remaining, owner, action, due}) => {
+    return openSections(key, checked, followUps).map(({title, remaining, owner, action, due}) => {
       const date = validDate(due) ? due : '';
       const timing = !date ? 'Needs date' : date < today ? `Overdue (${date})` :
         date === today ? 'Due today' : `Due ${date}`;
@@ -201,7 +202,15 @@ export function createKit() {
       if (!owner) parts.push('Needs owner');
       return {date, text: parts.join(' · ')};
     });
-    rows.sort((a,b) => Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date));
+  }
+  function byDeadline(a: {date:string}, b: {date:string}) {
+    return Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date);
+  }
+  function statusUpdate(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], now?: Date | string) {
+    const today = reportDate(now);
+    const total = sections(key).reduce((sum, group) => sum + group.items.length, 0);
+    const lines = [`Handoff status · ${today}`, `${checked.size} of ${total} checks confirmed`];
+    const rows = statusRows(key, checked, followUps, today).sort(byDeadline);
     if (!rows.length) lines.push('No open work');
     return [...lines, ...rows.map(row => '- ' + row.text)].join('\n');
   }
@@ -270,6 +279,6 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, statusUpdate,
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, statusRows, byDeadline, statusUpdate,
     draftLimit, draftFields, parseDraft, draftChanges, deadlines, calendar, message, bundle, audit};
 }
