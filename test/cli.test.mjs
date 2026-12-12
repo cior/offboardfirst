@@ -155,6 +155,54 @@ test('status rejects unreadable and malformed drafts without printing input or c
     assert.equal(existsSync(out),false);
   }
 });
+test('overlaps distinguish teams on one date and omit unrelated work from both exports', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const first = draft('website'), second = draft('webapp'), third = draft('retainer');
+  const day = '2028-02-29';
+  for (const file of [first,second,third]) {
+    for (const section of file.sections) section.due = day;
+  }
+  first.sections[0].owner = ' Private Design ';
+  first.sections[1].owner = 'Private Billing';
+  second.sections[0].owner = 'Private Billing';
+  second.sections[1].owner = 'Private Design';
+  second.sections[1].items.forEach(item => item.checked = true);
+  second.sections[1].action = 'Private note';
+  third.sections[0].owner = 'private design';
+  Object.assign(third.sections[1],{owner:'Private Design',due:'2028-03-01'});
+  third.sections[2].owner = 'Private Billing';
+  third.sections[2].items.forEach(item => item.checked = true);
+  for (const file of [first,second]) Object.assign(file.sections[3],{owner:'Private Design',due:''});
+
+  const input = createKit().agendaInput();
+  const args = [first,second,third].flatMap((file,i) => {
+    input.add(file);
+    const path = join(dir,`private-${i}.json`);
+    writeFileSync(path,JSON.stringify(file));
+    return ['--draft',path];
+  });
+  assert.doesNotMatch(JSON.stringify(input.groups),/private/i);
+  args.push('--focus','overlaps');
+  const report = run('agenda',...args,'--as-of',day);
+  assert.equal(report.status,0,report.stderr);
+  assert.equal(report.stdout,[
+    'Handoff agenda · 2028-02-29 · Same owner and date across drafts',
+    '3 drafts · Showing 4 of 11 open sections · 0 overdue · 4 due today · 0 undated',
+    '- Draft 1 · Due today · Overlap 1 · Repository & asset transfer · 3 unchecked',
+    '- Draft 1 · Due today · Overlap 2 · DNS, hosting & billing ownership · 3 unchecked',
+    '- Draft 2 · Due today · Overlap 2 · Repository & asset transfer · 3 unchecked',
+    '- Draft 2 · Due today · Overlap 1 · DNS, hosting & billing ownership · Open items',
+    '',
+  ].join('\n'));
+  const out = join(dir,'matches.ics');
+  const result = run('calendar',...args,'--out',out);
+  assert.equal(result.status,0,result.stderr);
+  const events = readFileSync(out,'utf8');
+  assert.doesNotMatch(events,/private|Draft 3|Overlap|20280301/i);
+  assert.deepEqual(events.match(/^DTSTART.+$/gm),Array(4).fill('DTSTART;VALUE=DATE:20280229'));
+});
+
 test('agenda merges open sections by date and keeps input order for ties without revealing free text', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));

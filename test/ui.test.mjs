@@ -1903,6 +1903,47 @@ test('shared dates require open work in distinct drafts and retain every matchin
   assert.deepEqual(shared.match(/^UID:.+$/gm),allIds.slice(1));
 });
 
+test('overlaps need distinct included drafts and keep calendar IDs when the selection changes', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor);
+  const focus = get('#agenda-focus'), calendar = get('#agenda-calendar');
+  const preview = get('#agenda-preview');
+  for (const i of [0,1,2]) {
+    enter('owner',i === 0 ? 'Private team A' : 'Private team B',i);
+    enter('due','2028-03-01',i);
+  }
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const second = JSON.parse(first);
+  second.sections[0].owner = 'Private team C';
+  second.sections[2].due = '';
+  await choose(first,JSON.stringify(second));
+  calendar.click();
+  const ids = (await files[1].text).match(/^UID:.+$/gm);
+  focus.value = 'overlaps';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.equal(get('#agenda-overlaps').hidden,false);
+  assert.match(preview.textContent,/Showing 3 of 8 open sections/);
+  assert.deepEqual(preview.textContent.match(/Overlap \d/g),Array(3).fill('Overlap 1'));
+  assert.doesNotMatch(preview.textContent,/private|Repository/i);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  const expected = [ids[1],ids[2],ids[4]];
+  assert.deepEqual((await files[2].text).match(/^UID:.+$/gm),expected);
+  const other = get('#agenda-names li:last-child input');
+  other.click();
+  assert.match(preview.textContent,/Showing 0 of 4 open sections .*\nNo matching open sections$/);
+  assert.equal(calendar.disabled,true);
+  other.click();
+  calendar.click();
+  assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),expected);
+  get('#agenda-clear').click();
+  assert.equal(get('#agenda-overlaps').hidden,true);
+});
+
 test('invalid agenda files never leave a partial or previous report available to copy or download', async t => {
   const editor = page(t);
   const {get,w} = editor;

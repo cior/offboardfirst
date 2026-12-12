@@ -583,11 +583,13 @@ export function buildUi() {
 <option value="due">Due by meeting date</option>
 <option value="gaps">Missing owner or date</option>
 <option value="shared">Dates shared across drafts</option>
+<option value="overlaps">Same owner and date across drafts</option>
 </select></label>
 <button id="agenda-open">Choose drafts…</button>
 <input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>
 <button id="agenda-clear">Clear agenda</button>
 </div>
+<div id="agenda-overlaps" hidden><small>Each overlap number groups sections with the same owner and due date in two or more included drafts. Names are case-sensitive. The agenda shows which sections share an owner without naming them.</small></div>
 <p id="agenda-warning" role="status"></p>
 <details id="agenda-key" hidden>
 <summary>Show filenames (private)<span id="agenda-count"></span></summary>

@@ -21,6 +21,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   let generation = 0;
 
   function render() {
+    byId('agenda-overlaps').hidden = focus.value !== 'overlaps';
     if (!groups.length) return;
     const unchecked = names.querySelectorAll<HTMLInputElement>('input:not(:checked)');
     const excluded = new Set(Array.from(unchecked, box => Number(box.value)));
@@ -55,6 +56,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     clear();
     date.value = kit.reportDate();
     focus.value = 'all';
+    render();
   }
   byId('details').addEventListener('reset', reset);
   byId('agenda-clear').onclick = reset;

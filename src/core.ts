@@ -221,15 +221,23 @@ export function createKit() {
     return checked;
   }
 
-  function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+  function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
+                      ownerDates?: Map<string, number>) {
     // Only fixed labels, counts and valid dates belong in the shared update.
-    return openSections(key, checked, followUps).map(({title, remaining, owner, action, due}) => {
+    return openSections(key, checked, followUps).map(({index, title, remaining, owner, action, due}) => {
       const date = validDate(due) ? due : '';
       const parts = [title];
       if (remaining.length) parts.push(`${remaining.length} unchecked`);
       if (action) parts.push('Open items');
       if (!owner) parts.push('Needs owner');
-      return {date, title, needsOwner: !owner, text: parts.join(' · ')};
+      // Match the owner filter's exact trimmed spelling. Only a number leaves the file reader.
+      let ownerDate: number | undefined;
+      if (ownerDates && date && owner) {
+        const pair = JSON.stringify([date, followUps[index]!.owner.trim()]);
+        ownerDate = ownerDates.get(pair) ?? ownerDates.size + 1;
+        ownerDates.set(pair, ownerDate);
+      }
+      return {date, title, needsOwner: !owner, ownerDate, text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -261,8 +269,9 @@ export function createKit() {
   function agendaInput() {
     const groups: ReturnType<typeof statusRows>[] = [];
     const projects = new Map<string, number[]>();
+    const ownerDates = new Map<string, number>();
     function add(draft: Draft) {
-      const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections));
+      const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections, ownerDates));
       const key = projectKey(draft);
       if (!key) return;
       const numbers = projects.get(key) ?? [];
@@ -295,18 +304,31 @@ export function createKit() {
     } else if (focus === 'gaps') {
       label = ' · Missing owner or date';
       rows = all.filter(row => row.needsOwner || !row.date);
-    } else if (focus === 'shared') {
-      label = ' · Dates shared across drafts';
-      const draftsByDate = new Map<string, Set<number>>();
-      for (const {date,draft} of all) {
-        if (!date) continue;
-        const drafts = draftsByDate.get(date) ?? new Set<number>();
-        drafts.add(draft);
-        draftsByDate.set(date,drafts);
+    } else if (focus === 'shared' || focus === 'overlaps') {
+      label = focus === 'shared' ? ' · Dates shared across drafts' : ' · Same owner and date across drafts';
+      const keyFor = (row: typeof all[number]) => focus === 'shared' ? row.date : row.ownerDate;
+      const draftsByKey = new Map<string | number, Set<number>>();
+      for (const row of all) {
+        const key = keyFor(row);
+        if (!key) continue;
+        const drafts = draftsByKey.get(key) ?? new Set<number>();
+        drafts.add(row.draft);
+        draftsByKey.set(key,drafts);
       }
-      rows = all.filter(row => (draftsByDate.get(row.date)?.size ?? 0) >= 2);
+      // Number only visible matches, in order of appearance in the agenda.
+      const numbers = new Map<string | number, number>();
+      for (const [key, drafts] of draftsByKey) {
+        if (drafts.size >= 2) numbers.set(key, numbers.size + 1);
+      }
+      rows = all.flatMap(row => {
+        const key = keyFor(row);
+        const number = key && numbers.get(key);
+        if (!number) return [];
+        if (focus === 'shared') return [row];
+        return [{...row, text:`Overlap ${number} · ${row.text}`}];
+      });
     } else if (focus !== 'all') {
-      throw new Error('Choose all, due, gaps or shared for --focus.');
+      throw new Error('Choose all, due, gaps, shared or overlaps for --focus.');
     }
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;

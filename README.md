@@ -155,6 +155,7 @@ Under **Include in agenda and calendar**, choose which open sections to discuss.
 | Due by meeting date | `--focus due` | Overdue or due on the meeting date |
 | Missing owner or date | `--focus gaps` | Missing either field or both, including future deadlines without owners |
 | Dates shared across drafts | `--focus shared` | All open sections due on a day when at least two drafts have work due |
+| Same owner and date across drafts | `--focus overlaps` | Open sections assigned to the same owner on the same day in at least two drafts |
 
 For example, in the agenda above, the deadline view shows the first two sections. The missing owner or date view shows the first and last sections.
 
@@ -168,6 +169,19 @@ To spot busy handoff days, choose **Dates shared across drafts**. If two website
 ```sh
 node dist/cli.js agenda --draft site.json --draft app.json --focus shared
 node dist/cli.js calendar --draft site.json --draft app.json --focus shared --out shared-dates.ics
+```
+
+### Spot competing deadlines for one team
+
+Suppose Design owes files for two projects on Friday and Billing has a renewal that day. Choose **Same owner and date across drafts** to see just the two Design sections. If Billing also has a Friday deadline in another draft, the agenda shows two groups, **Overlap 1** and **Overlap 2**.
+
+Owner names are case-sensitive and ignore spaces at either end. Blank owners, missing dates and completed sections never match. Two sections in one draft need a match in another included draft. Use one draft per project to avoid counting an older copy.
+
+Overlap numbers group each owner and date within the current agenda. Sharing the agenda reveals which sections share an owner, but leaves out names and notes. The calendar keeps the matching events with their usual draft numbers and section titles.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --focus overlaps
+node dist/cli.js calendar --draft site.json --draft app.json --focus overlaps --out overlaps.ics
 ```
 
 ### Capture changes during a meeting
