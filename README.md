@@ -37,6 +37,18 @@ The comparison covers all sections, even when filtered. If the project type chan
 
 Drafts must fit within 1 MiB and match the checklist wording in the page. If the checklist changes, open the draft with the original offline page. Keep that HTML file alongside the draft.
 
+### Export a saved draft to Markdown
+
+Use the terminal to recreate **Download Markdown** without reopening the page or retyping client details.
+
+```sh
+node dist/cli.js bundle --draft offboardfirst-draft.json --out handoff.md
+```
+
+The draft needs client and agency names. A blank project name defaults to the project type. The export keeps every checkmark, all follow-ups and the client message, including work hidden by an owner filter when you saved the draft.
+
+Review the file before sharing it. It contains names, contact details and notes, so this command requires a new output file and prints only the write confirmation. To change any details, edit the draft in the offline page and save it again. You can't mix `--draft` with `--preset` or project details.
+
 ## Find unfinished work
 
 The progress bar counts checkboxes. If you confirm all 12 checks but still have a logo to send, the summary below the bar will show **1 open section with open items**.
@@ -162,13 +174,14 @@ node dist/cli.js message --client "Acme Bakery" \
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
 | `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
 | `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |
-| `bundle` | Markdown checklist, editable support summary and client message |
+| `bundle --draft FILE --out FILE` | Full Markdown handoff from saved checks, follow-ups and project details |
+| `bundle --preset TYPE` | Fresh Markdown checklist, editable support summary and client message |
 | `message` | Plain text to review and send yourself |
 | `ui --out FILE` | One self-contained HTML builder with no client data |
 
-The `bundle` command requires `--preset website`, `--preset webapp` or `--preset retainer`, plus `--client` and `--agency`. The optional `--project` defaults to the project type. The `message` command requires `--project`, `--client` and `--agency`. Both accept `--warranty` and `--contact`. Omitted terms stay open for confirmation.
+For a fresh bundle, use `--preset website`, `--preset webapp` or `--preset retainer`, plus `--client` and `--agency`. The optional `--project` defaults to the project type. The `message` command requires `--project`, `--client` and `--agency`. Both accept `--warranty` and `--contact`. Omitted terms stay open for confirmation.
 
-Bundle output goes to stdout unless you give `--out FILE`. File exports refuse to overwrite existing files. Use `--help` for syntax. Invalid input or a failed write exits with code 2. Shells can retain command history, so use the offline page if you prefer to keep names off the command line.
+Fresh bundles go to stdout unless you give `--out FILE`. Draft bundles always require `--out FILE`. File exports refuse to overwrite existing files. Use `--help` for syntax. Invalid input or a failed write exits with code 2. Shells can retain command history, so use the offline page if you prefer to keep names off the command line.
 
 ## Development
 

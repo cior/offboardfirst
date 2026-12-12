@@ -33,6 +33,35 @@ for (const [preset, detail] of [['website', 'licensed media'], ['webapp', 'deplo
     assert.doesNotMatch(result.stdout,/\\\[/);
   });
 }
+test('draft bundles require a new output file and reject conflicting or incomplete input', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'snapshot.json'), out = join(dir,'handoff.md');
+  const saved = draft('website');
+  const original = JSON.stringify(saved);
+  writeFileSync(path,original);
+  function reject(reason,...args) {
+    const result = run('bundle','--draft',path,...args);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,/Private/);
+    assert.equal(existsSync(out),false);
+  }
+  reject(/--out is required/);
+  reject(/EEXIST/,'--out',path);
+  assert.equal(readFileSync(path,'utf8'),original);
+  for (const flag of ['preset','client','agency','project','warranty','contact']) {
+    reject(/cannot combine/i,'--out',out,'--'+flag,'Private');
+  }
+  for (const name of ['agency','client']) {
+    writeFileSync(path,JSON.stringify({...saved,details:{...saved.details,[name]:'   '}}));
+    reject(/client and agency/i,'--out',out);
+  }
+  saved.sections[0].items[0].text = 'Private edit';
+  writeFileSync(path,JSON.stringify(saved));
+  reject(/Could not read draft/,'--out',out);
+});
 test('audit lists ownership and support checks', () => {
   const result = run('audit');
   assert.equal(result.status,0);

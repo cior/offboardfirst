@@ -538,6 +538,41 @@ function openDraft({get,w}, text) {
   return done;
 }
 
+test('CLI draft bundle matches the page download including checks and filtered-out follow-ups', async t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  const files = captureDownloads(w);
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'snapshot.json'), out = join(dir,'handoff.md');
+  fill();
+  enter('preset','webapp');
+  enter('project','   ');
+  enter('warranty','Two weeks');
+  enter('contact','Support desk');
+  enter('owner','Design');
+  enter('owner','   ',1);
+  enter('owner','Operations',3);
+  enter('action','Send <report> & [notes]',3);
+  enter('due','2028-02-29',3);
+  get('[value="0-1"]').click();
+  get('[value="3-2"]').click();
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  get('#download').click();
+  const text = await files[0].text;
+  writeFileSync(path,text);
+  const result = spawnSync(process.execPath,['dist/cli.js','bundle','--draft',path,'--out',out],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,`Wrote ${out}\n`);
+  assert.equal(result.stderr,'');
+  assert.equal(readFileSync(path,'utf8'),text);
+  const markdown = readFileSync(out,'utf8');
+  assert.equal(markdown,await files[1].text);
+  assert.match(markdown,/^# Web app — project handoff/);
+  assert.equal(markdown.match(/^- \[x\]/gm).length,2);
+  assert.match(markdown,/Operations[\s\S]*2028-02-29[\s\S]*Send &lt;report&gt; &amp;/);
+});
+
 test('CLI status matches a saved page across owner filters and reporting dates', async t => {
   const {get,enter,filterWork,fill,w} = page(t);
   const files = captureDownloads(w);
