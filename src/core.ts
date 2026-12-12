@@ -80,8 +80,7 @@ export function createKit() {
       const followUp = followUps[i];
       const action = clean(followUp?.action);
       if (!remaining.length && !action) continue;
-      if (action) remaining.push(action);
-      groups.push({index:i, title:group.title, remaining, owner:clean(followUp?.owner), due:clean(followUp?.due)});
+      groups.push({index:i, title:group.title, remaining, action, owner:clean(followUp?.owner), due:clean(followUp?.due)});
     }
     return groups;
   }
@@ -91,19 +90,23 @@ export function createKit() {
     // An empty owner means unassigned. Only an omitted filter includes every section.
     const visible = selectedOwner === undefined ? groups :
       groups.filter(({index}) => (followUps[index]?.owner ?? '').trim() === selectedOwner);
-    return visible.map(({title, remaining, owner, due}) => {
+    return visible.map(({title, remaining, action, owner, due}) => {
       const lines = [title, ...remaining.map(item => `- ${item}`)];
+      if (action) lines.push(`- ${action}`);
       if (owner) lines.push(`Owner: ${owner}`);
       if (due) lines.push(`Due: ${due}`);
       return lines.join('\n');
     }).join('\n\n');
   }
+  function validDate(due: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due.startsWith('0000')) return false;
+    const date = new Date(due);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === due;
+  }
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
     // Only fixed section titles and validated dates cross into the calendar.
     return openSections(key, checked, followUps).flatMap(({index, title, due}) => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due.startsWith('0000')) return [];
-      const date = new Date(due);
-      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== due) return [];
+      if (!validDate(due)) return [];
       return [{index, summary:`Handoff: ${title}`, due}];
     }).sort((a,b) => a.due.localeCompare(b.due));
   }
@@ -165,5 +168,5 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openWork, deadlines, calendar, message, bundle, audit};
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, deadlines, calendar, message, bundle, audit};
 }

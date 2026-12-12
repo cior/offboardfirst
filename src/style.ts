@@ -26,7 +26,11 @@ button { border-radius:8px; border:1px solid var(--teal); color:var(--teal); bac
 button:hover:enabled { background:#e6f5e9 }
 #clear { padding:5px 0; border:none; text-decoration:underline; font-size:13px }
 #count,summary,[role=status] { color:var(--teal) }
-progress { display:block; width:100%; height:10px; margin:18px 0 24px; accent-color:var(--teal) }
+progress { display:block; width:100%; height:10px; margin:18px 0 12px; accent-color:var(--teal) }
+#overview { background:#f3f5f0; padding:12px 14px; border-radius:8px; margin-bottom:24px; font-size:14px }
+#section-links button { width:100%; text-align:left; padding:10px 12px; margin-top:8px; background:white; border-color:var(--line) }
+#section-links button:hover { border-color:var(--teal) }
+#section-links span { display:block; color:var(--sub); font-weight:400; margin-top:3px }
 #groups section+section { border-top:1px solid var(--line); margin-top:14px; padding-top:20px }
 #groups section>label { display:flex; gap:12px; padding:7px 0; font-size:15px }
 #groups details { margin:8px 0; font-size:14px }

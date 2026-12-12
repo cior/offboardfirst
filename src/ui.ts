@@ -6,6 +6,8 @@ function mount(kit: ReturnType<typeof createKit>) {
   const form = byId('details') as HTMLFormElement;
   const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
   const panel = byId('groups');
+  const overview = byId('overview') as HTMLDetailsElement;
+  const links = byId('section-links');
   const followUp = byId('follow-up') as HTMLTemplateElement;
   const outputs = byId('outputs');
   const status = byId('status');
@@ -32,6 +34,38 @@ function mount(kit: ReturnType<typeof createKit>) {
     if (workOwner.selectedIndex === -1) workOwner.value = '';
   }
 
+  function updateOverview(groups: ReturnType<typeof kit.openSections>) {
+    const count = groups.length;
+    const notes = groups.filter(group => group.action).length;
+    const detail = notes === count ? ' with open items' : notes ? ` · ${notes} with open items` : '';
+    byId('overview-summary').textContent = count
+      ? `${count} open section${count === 1 ? '' : 's'}${detail}`
+      : 'No open work';
+    byId('overview-hint').textContent = count
+      ? 'Choose a section to jump to a missing owner or date, an open item or an unchecked task.'
+      : 'All checks are confirmed and no open items remain.';
+    for (const [index, button] of links.querySelectorAll('button').entries()) {
+      const group = groups.find(item => item.index === index);
+      button.hidden = !group;
+      if (!group) continue;
+      const {owner, due, action, remaining} = group;
+      const dated = kit.validDate(due);
+      const flags = [];
+      if (remaining.length) flags.push(`${remaining.length} unchecked`);
+      if (action) flags.push('Open items');
+      if (!owner) flags.push('Needs owner');
+      if (!dated) flags.push('Needs date');
+      button.querySelector('span')!.textContent = flags.join(' · ');
+      button.onclick = () => {
+        const section = panel.children[index]!;
+        const field = !owner ? 'owner' : !dated ? 'due' : action ? 'action' : '';
+        if (field) section.querySelector('details')!.open = true;
+        const selector = field ? `[name="${field}"]` : 'input[type=checkbox]:not(:checked)';
+        section.querySelector<HTMLInputElement>(selector)!.focus();
+      };
+    }
+  }
+
   function refresh() {
     revision++;
     status.textContent = '';
@@ -42,8 +76,13 @@ function mount(kit: ReturnType<typeof createKit>) {
       activePreset = key;
       handoffId = '';
       workOwner.value = 'all';
+      overview.open = false;
+      links.replaceChildren();
       panel.replaceChildren();
       kit.sections(key).forEach((group,i) => {
+        const jump = document.createElement('button');
+        jump.append(group.title, document.createElement('span'));
+        links.append(jump);
         const section = document.createElement('section');
         const heading = document.createElement('h3');
         heading.id = `group-${i}`;
@@ -74,6 +113,7 @@ function mount(kit: ReturnType<typeof createKit>) {
       return {owner, due, action};
     });
     byId('count').textContent = `${checked.size} of ${boxes.length} confirmed`;
+    updateOverview(kit.openSections(key, checked, followUps));
     updateOwners([...new Set(followUps.map(item => item.owner).filter(Boolean))]);
     const allOwners = workOwner.value === 'all';
     const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
@@ -204,6 +244,11 @@ export function buildUi() {
 </div>
 <article><div class="row"><h2>Transfer checklist</h2><span id="count"></span></div>
 <progress id="progress" aria-label="Checklist progress" value="0" max="12"></progress>
+<details id="overview">
+<summary id="overview-summary">Review open sections</summary>
+<small id="overview-hint"></small>
+<div id="section-links"></div>
+</details>
 <template id="follow-up">
 <details>
 <summary>Add follow-up</summary>

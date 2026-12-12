@@ -27,6 +27,12 @@ Download your handoff before changing the project type, using **Reset all** or c
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
 
+## Find unfinished work
+
+The progress bar counts checkboxes. If you confirm all 12 checks but still have a logo to send, the summary below the bar will show **1 open section with open items**.
+
+Expand the summary to see which sections still need an owner or due date. Choose a section to jump to its first missing field. If both are filled in, the page focuses the open items field or the first unchecked task. The summary always covers the whole project, even when you filter the list for copying.
+
 ## Share just the open work
 
 Choose **Review and copy open work** below the checklist to prepare a plain-text update for a ticket or email. You can do this before entering client and agency names. Review the list, then choose **Copy open work**. It includes unchecked tasks and open items by section, along with any owners and dates you entered. It omits the project details form and client message.

@@ -93,6 +93,61 @@ test('follow-ups stay with their section and out of progress and the client mess
   assert.equal(get('#groups summary').textContent,'Add follow-up');
   assert.equal(get('#markdown').textContent,original);
 });
+test('the overview keeps open items visible after all checks are confirmed', t => {
+  const {get,enter,filterWork,w,fill} = page(t);
+  fill();
+  enter('owner','Design');
+  enter('due','2028-02-29');
+  enter('action','Send final logo',2);
+  assert.equal(get('#overview-summary').textContent,'4 open sections · 1 with open items');
+  filterWork('Owner · Design');
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  assert.equal(get('#count').textContent,'12 of 12 confirmed');
+  assert.equal(get('[data-copy=work]').disabled,true);
+  assert.equal(get('#overview-summary').textContent,'1 open section with open items');
+  get('#overview-summary').click();
+  const visible = () => [...w.document.querySelectorAll('#section-links button:not([hidden])')];
+  assert.equal(visible().length,1);
+  const [jump] = visible();
+  assert.match(jump.textContent,/Agency access/);
+  assert.equal(jump.querySelector('span').textContent,'Open items · Needs owner · Needs date');
+  const section = get('#group-2').parentElement;
+  assert.equal(section.querySelector('details').open,false);
+  for (const [field,value] of [['owner','Team'],['due','2028-03-01'],['action','  ']]) {
+    jump.click();
+    assert.equal(section.querySelector('details').open,true);
+    assert.equal(w.document.activeElement,section.querySelector(`[name="${field}"]`));
+    enter(field,value,2);
+  }
+  assert.equal(visible().length,0);
+  assert.equal(get('#overview-summary').textContent,'No open work');
+  assert.equal(get('#dates').textContent,'');
+  assert.match(get('#markdown').textContent,/2028-03-01/);
+});
+test('overview jumps to the first unchecked task without changing work or exports', t => {
+  const {get,enter,w,fill} = page(t);
+  fill();
+  enter('owner','Support desk',3);
+  enter('due','2028-02-29',3);
+  const tasks = get('#group-3').parentElement.querySelectorAll('input[type=checkbox]');
+  tasks[0].click();
+  const outputs = () => ['#work','#markdown','#dates'].map(selector => get(selector).textContent);
+  const before = outputs();
+  get('#overview-summary').click();
+  const jump = get('#section-links button:last-child');
+  assert.equal(jump.querySelector('span').textContent,'2 unchecked');
+  jump.click();
+  assert.equal(w.document.activeElement,tasks[1]);
+  assert.deepEqual(outputs(),before);
+  assert.equal(get('#progress').value,1);
+  enter('preset','retainer');
+  assert.equal(get('#overview').open,false);
+  assert.equal(get('#overview-summary').textContent,'4 open sections');
+  assert.equal(get('#section-links button:last-child span').textContent,'3 unchecked · Needs owner · Needs date');
+  get('#overview-summary').click();
+  get('#section-links button:last-child').click();
+  assert.equal(w.document.activeElement,get('#group-3').parentElement.querySelector('[name=owner]'));
+});
 test('open work copies only unchecked tasks and their section follow-ups', async t => {
   const {get,enter,fill,w} = page(t);
   const copied = [];
