@@ -52,7 +52,7 @@ article [role=status]:not(:empty) { margin-top:6px }
 input[type=checkbox] { flex:none; width:18px; height:18px; margin:3px 0 0; accent-color:var(--teal) }
 input:checked+span { color:var(--sub); text-decoration:line-through }
 #outputs,#agenda { margin-top:22px }
-#agenda .actions,#agenda-key,#copy-agenda { margin-top:14px }
+#agenda .actions,#agenda-key,#copy-agenda,#meeting .actions { margin-top:14px }
 #agenda label { min-width:0; max-width:100% }
 #agenda-date { display:block; width:100%; margin-top:6px; padding:10px; border:1px solid #b6c4bd; border-radius:7px }
 #agenda-names { overflow-wrap:anywhere }

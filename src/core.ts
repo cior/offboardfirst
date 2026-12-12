@@ -185,6 +185,15 @@ export function createKit() {
     return {groups,confirmed,reopened,cleared};
   }
 
+  function changeReport(before: Draft, after: Draft) {
+    const {groups,confirmed,reopened} = draftChanges(before, after, 'report');
+    const lines = ['Handoff changes'];
+    if (!groups.length) lines.push('No changes');
+    else lines.push(`${confirmed} newly confirmed · ${reopened} reopened`);
+    for (const {title,rows} of groups) lines.push('',title,...rows.map(row => '- ' + row));
+    return lines.join('\n');
+  }
+
   function reportDate(now: Date | string = new Date()) {
     // Due dates are local calendar days. UTC can be a day ahead or behind.
     const today = typeof now === 'string' ? now : [now.getFullYear(), now.getMonth() + 1, now.getDate()]
@@ -392,5 +401,5 @@ ${body.join('\n')}
     ].join('\n');
   }
   return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, draftRows, agenda, statusUpdate,
-    draftLimit, draftFields, parseDraft, draftChanges, deadlines, calendarId, calendar, message, bundle, handout, audit};
+    draftLimit, draftFields, parseDraft, draftChanges, changeReport, deadlines, calendarId, calendar, message, bundle, handout, audit};
 }

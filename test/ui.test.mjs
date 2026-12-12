@@ -688,8 +688,10 @@ test('CLI status matches a saved page across owner filters and reporting dates',
   assert.equal(status().status,2);
 });
 
-test('CLI compare reports swapped checks and changed fields across all owners without sharing free text', async t => {
+test('meeting recap matches CLI compare for swapped checks and private fields across all owners', async t => {
   const {get,enter,filterWork,fill,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
   const files = captureDownloads(w);
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
@@ -708,6 +710,8 @@ test('CLI compare reports swapped checks and changed fields across all owners wi
   get('#draft-save').click();
   const first = await files[0].text;
   writeFileSync(before,first);
+  get('#meeting-start').click();
+  assert.equal(get('#meeting-report').textContent,'Handoff changes\nNo changes');
   get('[value="0-0"]').click();
   get('[value="1-2"]').click();
   enter('contact','Private contact');
@@ -739,6 +743,11 @@ test('CLI compare reports swapped checks and changed fields across all owners wi
   assert.equal(result.status,0,result.stderr);
   assert.equal(result.stderr,'');
   assert.equal(result.stdout,expected);
+  assert.equal(get('#meeting-report').textContent + '\n',expected);
+  get('#copy-changes').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(copied,[expected.trimEnd()]);
+  assert.equal(get('#meeting-status').textContent,'Changes copied.');
   assert.equal(compare(before,after,'--out',out).status,0);
   assert.equal(readFileSync(out,'utf8'),expected);
   assert.equal(compare(before,after,'--out',before).status,2);
@@ -746,6 +755,60 @@ test('CLI compare reports swapped checks and changed fields across all owners wi
   assert.equal(readFileSync(after,'utf8'),second);
   assert.equal(compare(before,before).stdout,'Handoff changes\nNo changes\n');
   assert.match(compare(after,before).stdout,/Cleared support contact[\s\S]*Added open items[\s\S]*None → 2028-03-01/);
+});
+
+test('meeting recap reflects reversals, blocks invalid dates and supports manual copy', async t => {
+  const {get,enter,w} = page(t);
+  const start = get('#meeting-start'), copy = get('#copy-changes'), report = get('#meeting-report');
+  enter('due','10000-01-01');
+  start.click();
+  assert.equal(start.hidden,false);
+  assert.match(get('#meeting-status').textContent,/invalid due dates/);
+  enter('due','2028-02-29');
+  start.click();
+  get('#groups input').click();
+  assert.match(report.textContent,/1 newly confirmed/);
+  get('#groups input').click();
+  assert.equal(report.textContent,'Handoff changes\nNo changes');
+  enter('due','10000-01-01');
+  assert.equal(copy.disabled,true);
+  assert.equal(report.textContent,'');
+  enter('due','2028-03-01');
+  assert.equal(copy.disabled,false);
+  assert.match(report.textContent,/2028-02-29 → 2028-03-01/);
+  copy.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(w.getSelection().toString(),report.textContent);
+  get('#meeting-stop').click();
+  assert.equal(get('[name=due]').value,'2028-03-01');
+  assert.equal(report.textContent,'');
+  start.click();
+  assert.equal(report.textContent,'Handoff changes\nNo changes');
+});
+
+test('meeting tracking survives draft review but clears on replacement, project type change or reset', async t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  const text = await files[0].text;
+  for (const action of ['replace','type','reset']) {
+    get('#meeting-start').click();
+    enter('owner','Sample team');
+    if (action === 'replace') {
+      await openDraft(editor,text);
+      get('#draft-cancel').click();
+      assert.match(get('#meeting-report').textContent,/Added owner/);
+      await openDraft(editor,text);
+      get('#draft-replace').click();
+    } else if (action === 'type') enter('preset','webapp');
+    else get('#clear').click();
+    assert.equal(get('#meeting-report').textContent,'');
+    assert.equal(get('#copy-changes').hidden,true);
+    assert.equal(get('#meeting-start').hidden,false);
+    enter('contact','Example desk');
+    assert.equal(get('#meeting-report').textContent,'');
+  }
 });
 
 test('a saved draft resumes all sections in a fresh page after explicit replacement', async t => {

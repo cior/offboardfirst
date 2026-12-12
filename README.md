@@ -140,7 +140,15 @@ node dist/cli.js agenda --draft site.json --draft app.json --focus due --as-of 2
 node dist/cli.js agenda --draft site.json --draft app.json --focus gaps
 ```
 
-### See what changed since the last handoff meeting
+### Capture changes during a meeting
+
+Open **Track changes during a meeting** below the checklist and choose **Start tracking** before you edit. The page keeps a starting copy in memory and updates the recap as you work. Undo an edit and it drops out of the recap. Saving a draft keeps the same starting point.
+
+Choose **Copy changes** to share the recap. It covers every owner, even when you filter open work. It includes standard task wording and old and new dates. For names, notes and other free text, it shows only which fields were added, changed or cleared.
+
+**Stop and clear recap** keeps your edits and discards the starting copy. Changing project type, replacing your work with a draft, resetting or closing the page also clears the recap. To compare across sessions, save a draft at each end of the meeting.
+
+### Compare two saved drafts
 
 Save a draft before the meeting and another afterward. Give the earlier file to `--before` and the later file to `--after`. Check that both belong to the same project. The command checks the project type and checklist wording, but it can't verify the client's identity or the order of the files.
 
@@ -163,7 +171,7 @@ DNS, hosting & billing ownership
 - Due date · 2028-02-29 → 2028-03-01
 ```
 
-The report covers every section, including those hidden by an owner filter. It shows standard task wording and old and new dates. For names, notes and other free text, it identifies only which fields were added, changed or cleared. Review the report before sharing. Add `--out changes.txt` to save a new file.
+The command prints the same recap as **Copy changes**. Review it before sharing. Add `--out changes.txt` to save a new file.
 
 ## Share just the open work
 

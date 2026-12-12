@@ -115,6 +115,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     workStatus.textContent = '';
     dateStatus.textContent = '';
     const key = syncChecklist();
+    renderMeeting();
     const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const checked = new Set(boxes.filter(box => box.checked).map(box => box.value));
     const followUps = [...panel.querySelectorAll('details')].map(details => {
@@ -209,6 +210,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   setupAgenda(kit, download);
   bindCopy(byId('copy-agenda'), agendaPreview, 'Agenda copied.', byId('agenda-status'));
   bindCopy(byId('copy-update'), update, 'Status update copied.', updateStatus);
+  bindCopy(byId('copy-changes'), byId('meeting-report'), 'Changes copied.', byId('meeting-status'));
   bindCopy(copyWork, work, 'Open work copied.', workStatus);
   bindCopy(document.querySelector('[data-copy="bundle"]')!, byId('markdown'), 'Markdown copied.');
   bindCopy(document.querySelector('[data-copy="message"]')!, preview, 'Message copied.');
@@ -247,7 +249,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     download(text, 'text/markdown', 'project-handoff.md');
     status.textContent = 'Markdown download requested.';
   };
-  setupDraft(kit, () => syncChecklist(true), refresh, download);
+  const renderMeeting = setupDraft(kit, () => syncChecklist(true), refresh, download);
   byId('note').textContent = kit.disclaimer;
   refresh();
 }
@@ -328,6 +330,18 @@ export function buildUi() {
 <pre id="update"></pre>
 <button id="copy-update">Copy status update</button>
 <div role="status" id="update-status"></div>
+</details>
+<details id="meeting">
+<summary id="meeting-summary">Track changes during a meeting</summary>
+<small>Start before editing. The recap compares all sections with that starting point. It includes task wording and dates but leaves out names and notes.</small>
+<small>Copy before stopping, changing type, replacing your work, resetting or closing the page. These clear the recap.</small>
+<pre id="meeting-report" hidden></pre>
+<div class="actions">
+<button id="meeting-start">Start tracking</button>
+<button id="copy-changes" hidden>Copy changes</button>
+<button id="meeting-stop" hidden>Stop and clear recap</button>
+</div>
+<div role="status" id="meeting-status"></div>
 </details>
 <details id="work-review">
 <summary id="work-summary">Review and copy open work</summary>

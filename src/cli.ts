@@ -111,13 +111,8 @@ function main([command, ...args]: string[]) {
   }
   if (command === 'compare') {
     const before = required('before'), after = required('after');
-    const {groups,confirmed,reopened} = kit.draftChanges(
-      readDraft(before,kit,'--before draft'), readDraft(after,kit,'--after draft'), 'report');
-    const lines = ['Handoff changes'];
-    if (!groups.length) lines.push('No changes');
-    else lines.push(`${confirmed} newly confirmed · ${reopened} reopened`);
-    for (const {title,rows} of groups) lines.push('',title,...rows.map(row => '- ' + row));
-    return output(lines.join('\n') + '\n');
+    return output(kit.changeReport(
+      readDraft(before,kit,'--before draft'), readDraft(after,kit,'--after draft')) + '\n');
   }
   if (command === 'status') {
     const draft = readDraft(required('draft'), kit);

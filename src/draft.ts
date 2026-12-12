@@ -35,6 +35,53 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       }),
     };
   }
+  function validSnapshot() {
+    if (panel.querySelector('input[type=date]:invalid')) return;
+    const draft = snapshot();
+    if (!draft.sections.some(({due}) => due && !kit.validDate(due))) return draft;
+  }
+
+  // Hold one starting point in memory. Edits that are undone disappear from the recap.
+  const start = byId('meeting-start') as HTMLButtonElement;
+  const stop = byId('meeting-stop') as HTMLButtonElement;
+  const copy = byId('copy-changes') as HTMLButtonElement;
+  const report = byId('meeting-report');
+  const feedback = byId('meeting-status');
+  let baseline: Draft | undefined;
+  function stopMeeting() {
+    baseline = undefined;
+    byId('meeting-summary').textContent = 'Track changes during a meeting';
+    start.hidden = false;
+    stop.hidden = copy.hidden = report.hidden = true;
+    report.textContent = feedback.textContent = '';
+  }
+  function renderMeeting() {
+    feedback.textContent = '';
+    if (!baseline) return;
+    if (baseline.preset !== field('preset').value) return stopMeeting();
+    const current = validSnapshot();
+    report.textContent = current ? kit.changeReport(baseline,current) : '';
+    report.hidden = copy.disabled = !current;
+    if (!current) feedback.textContent = 'Complete or clear invalid due dates to see changes.';
+  }
+  start.onclick = () => {
+    baseline = validSnapshot();
+    if (!baseline) {
+      feedback.textContent = 'Complete or clear invalid due dates before tracking changes.';
+      return;
+    }
+    byId('meeting-summary').textContent = 'Tracking meeting changes';
+    start.hidden = true;
+    stop.hidden = copy.hidden = false;
+    refresh();
+    copy.focus();
+  };
+  stop.onclick = () => {
+    stopMeeting();
+    start.focus();
+  };
+  form.addEventListener('reset', stopMeeting);
+
   function compareDraft(draft: Draft) {
     const current = snapshot();
     current.sections.forEach((section,i) => {
@@ -83,9 +130,8 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   form.addEventListener('reset', () => clearReview());
   byId('draft-save').onclick = () => {
     clearReview();
-    const draft = snapshot();
-    if (panel.querySelector('input[type=date]:invalid') ||
-        draft.sections.some(({due}) => due && !kit.validDate(due))) {
+    const draft = validSnapshot();
+    if (!draft) {
       status.textContent = 'Complete or clear invalid due dates before saving.';
       return;
     }
@@ -147,6 +193,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     if (!pending) return;
     const draft = pending;
     clearReview();
+    stopMeeting();
     field('preset').value = draft.preset;
     for (const name of fields) field(name).value = draft.details[name]!;
     rebuild();
@@ -159,4 +206,5 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     status.textContent = 'Draft opened. Review the checklist and follow-ups.';
     byId('draft-open').focus();
   };
+  return renderMeeting;
 }
