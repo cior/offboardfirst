@@ -71,6 +71,31 @@ node dist/cli.js status --draft offboardfirst-draft.json --as-of 2028-02-29 --ou
 
 The reporting date defaults to your local day. It changes how deadlines are labeled. Checks and open items always reflect the saved snapshot. The command leaves the draft untouched and rejects files that fail the page's size or checklist checks.
 
+### See what changed since the last handoff meeting
+
+Save a draft before the meeting and another afterward. Give the earlier file to `--before` and the later file to `--after`. Check that both belong to the same project. The command checks the project type and checklist wording, but it can't verify the client's identity or the order of the files.
+
+```sh
+node dist/cli.js compare --before monday.json --after friday.json
+```
+
+Even if the total stays at 11 of 12, you can see which check reopened and which one took its place.
+
+```text
+Handoff changes
+1 newly confirmed · 1 reopened
+
+Repository & asset transfer
+- Reopened · Hand over the CMS, theme source, licensed media and a current site export.
+
+DNS, hosting & billing ownership
+- Confirmed · Confirm renewal dates, payment ownership and where invoices and service alerts go.
+- Changed owner
+- Due date · 2028-02-29 → 2028-03-01
+```
+
+The report covers every section, including those hidden by an owner filter. It shows standard task wording and old and new dates. For names, notes and other free text, it identifies only which fields were added, changed or cleared. Review the report before sharing. Add `--out changes.txt` to save a new file.
+
 ## Share just the open work
 
 Choose **Review and copy open work** below the checklist to prepare a plain-text update for a ticket or email. You can do this before entering client and agency names. Review the list, then choose **Copy open work**. It includes unchecked tasks and open items by section, along with any owners and dates you entered. It omits the project details form and client message.
@@ -109,6 +134,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | --- | --- |
 | `audit` | Five day-one checks to print or paste into a ticket |
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
+| `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |
 | `bundle` | Markdown checklist, editable support summary and client message |
 | `message` | Plain text to review and send yourself |
 | `ui --out FILE` | One self-contained HTML builder with no client data |

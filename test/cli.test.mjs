@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {createKit} from '../dist/core.js';
 
 const base = ['--client','Acme Bakery','--agency','Northwind Studio'];
 const run = (...args) => spawnSync(process.execPath, ['dist/cli.js', ...args], {encoding:'utf8'});
@@ -51,6 +52,40 @@ test('status rejects unreadable and malformed drafts without printing input or c
     assert.doesNotMatch(result.stderr,/sample-client/);
     assert.equal(existsSync(out),false);
   }
+});
+test('compare rejects missing, incompatible and altered drafts before writing a report', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const before = join(dir,'private-before.json'), after = join(dir,'private-after.json');
+  const out = join(dir,'changes.txt');
+  const kit = createKit();
+  function draft(preset) {
+    return {
+      format:'offboardfirst-v1', preset,
+      details:Object.fromEntries(kit.draftFields.map(name => [name,'Private'])),
+      sections:kit.sections(preset).map(({title,items}) => ({
+        title, owner:'', due:'', action:'', items:items.map(text => ({text,checked:false})),
+      })),
+    };
+  }
+  const first = draft('website');
+  writeFileSync(before,JSON.stringify(first));
+  const compare = (...args) => run('compare',...args,'--out',out);
+  for (const flag of ['--before','--after']) assert.equal(compare(flag,before).status,2);
+  function rejected(a,b,reason) {
+    const result = compare('--before',a,'--after',b);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,/private/i);
+    assert.equal(existsSync(out),false);
+  }
+  rejected(after,before,/--before draft/);
+  writeFileSync(after,JSON.stringify(draft('webapp')));
+  rejected(before,after,/same project type/);
+  first.sections[0].items[0].text = 'Private task';
+  writeFileSync(after,JSON.stringify(first));
+  rejected(before,after,/--after draft/);
 });
 test('blank, duplicate, missing and unsupported flags fail', () => {
   for (const args of [['message',...base],['audit','--out','x'],['ui'],['bundle','--preset','website',...base,'--client','two'],['message',...base,'--project',' ']]) {

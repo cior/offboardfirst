@@ -134,6 +134,55 @@ export function createKit() {
     return draft;
   }
 
+  // The page previews a replacement. A report describes the same changes after the fact.
+  function draftChanges(before: Draft, after: Draft, mode: 'preview' | 'report') {
+    const sameType = before.preset === after.preset;
+    if (!sameType && mode === 'report') throw new Error('Choose two drafts of the same project type.');
+    const verbs = mode === 'preview'
+      ? {add:'Add', clear:'Clear', change:'Change', confirm:'Confirm', reopen:'Reopen'}
+      : {add:'Added', clear:'Cleared', change:'Changed', confirm:'Confirmed', reopen:'Reopened'};
+    const groups: {title:string; rows:string[]}[] = [];
+    let confirmed = 0, reopened = 0, cleared = 0;
+
+    // Describe edits without repeating names, contact details or open item text.
+    function describe(rows: string[], label: string, from: string, to: string) {
+      if (from === to) return;
+      const hadValue = Boolean(from.trim());
+      const hasValue = Boolean(to.trim());
+      const change = hadValue === hasValue ? 'change' : hasValue ? 'add' : 'clear';
+      if (change === 'clear') cleared++;
+      rows.push(`${verbs[change]} ${label}`);
+    }
+    const labels = {
+      client:'client', agency:'agency', project:'project name',
+      warranty:'support or warranty', contact:'support contact',
+    };
+    const details: string[] = [];
+    for (const name of draftFields) describe(details,labels[name],before.details[name]!,after.details[name]!);
+    if (details.length) groups.push({title:'Project details',rows:details});
+
+    sections(after.preset).forEach(({title,items},i) => {
+      const prev = before.sections[i]!, next = after.sections[i]!;
+      const rows: string[] = [];
+      // A checkbox at the same position can represent a different task across types.
+      if (sameType) items.forEach((text,j) => {
+        const checked = next.items[j]!.checked;
+        if (checked === prev.items[j]!.checked) return;
+        if (checked) confirmed++;
+        else reopened++;
+        rows.push(`${checked ? verbs.confirm : verbs.reopen} · ${text}`);
+      });
+      describe(rows,'owner',prev.owner,next.owner);
+      describe(rows,'open items',prev.action,next.action);
+      if (prev.due !== next.due) {
+        if (!next.due) cleared++;
+        rows.push(`Due date · ${prev.due || 'None'} → ${next.due || 'None'}`);
+      }
+      if (rows.length) groups.push({title,rows});
+    });
+    return {groups,confirmed,reopened,cleared};
+  }
+
   function statusUpdate(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], now: Date | string = new Date()) {
     // Due dates are local calendar days. UTC can be a day ahead or behind.
     const today = typeof now === 'string' ? now : [now.getFullYear(), now.getMonth() + 1, now.getDate()]
@@ -222,5 +271,5 @@ export function createKit() {
     ].join('\n');
   }
   return {disclaimer, presets, preset, sections, openSections, openWork, validDate, statusUpdate,
-    draftLimit, draftFields, parseDraft, deadlines, calendar, message, bundle, audit};
+    draftLimit, draftFields, parseDraft, draftChanges, deadlines, calendar, message, bundle, audit};
 }

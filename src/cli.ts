@@ -7,24 +7,28 @@ const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
+  offboardfirst compare --before FILE --after FILE [--out FILE]
   offboardfirst bundle --preset website|webapp|retainer --client NAME --agency NAME
     [--project NAME] [--warranty TEXT] [--contact TEXT] [--out FILE]
   offboardfirst message --client NAME --agency NAME --project NAME
     [--warranty TEXT] [--contact TEXT]
   offboardfirst audit
 
-Status summarizes a saved draft without names or notes. Dates default to today.
-Output files must be new. Omit --out on a bundle or status to print the result.`;
+Status summarizes a saved draft as of today or a chosen date.
+Compare shows changes between two drafts of the same project type.
+Both reports omit names and notes. Omit --out to print a report or bundle.
+Output files must be new.`;
 
 const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
+  compare: ['before', 'after', 'out'],
   bundle: ['preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
   message: ['client', 'agency', 'project', 'warranty', 'contact'],
   audit: [],
 };
 
-function readDraft(path: string, kit: ReturnType<typeof createKit>) {
+function readDraft(path: string, kit: ReturnType<typeof createKit>, label = 'draft') {
   try {
     const info = statSync(path);
     if (!info.isFile() || info.size > kit.draftLimit) throw new Error();
@@ -33,7 +37,7 @@ function readDraft(path: string, kit: ReturnType<typeof createKit>) {
     return kit.parseDraft(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
   } catch {
     // Parser and filesystem errors can contain draft text or a client name.
-    throw new Error('Could not read draft. Use a matching Offboardfirst JSON file of 1 MiB or less.');
+    throw new Error(`Could not read ${label}. Use a matching Offboardfirst JSON file of 1 MiB or less.`);
   }
 }
 
@@ -64,6 +68,16 @@ function main([command, ...args]: string[]) {
   }
   const kit = createKit();
   if (command === 'audit') return output(kit.audit());
+  if (command === 'compare') {
+    const before = required('before'), after = required('after');
+    const {groups,confirmed,reopened} = kit.draftChanges(
+      readDraft(before,kit,'--before draft'), readDraft(after,kit,'--after draft'), 'report');
+    const lines = ['Handoff changes'];
+    if (!groups.length) lines.push('No changes');
+    else lines.push(`${confirmed} newly confirmed · ${reopened} reopened`);
+    for (const {title,rows} of groups) lines.push('',title,...rows.map(row => '- ' + row));
+    return output(lines.join('\n') + '\n');
+  }
   if (command === 'status') {
     const draft = readDraft(required('draft'), kit);
     const checked = new Set<string>();

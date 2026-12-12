@@ -604,6 +604,66 @@ test('CLI status matches a saved page across owner filters and reporting dates',
   assert.equal(status().status,2);
 });
 
+test('CLI compare reports swapped checks and changed fields across all owners without sharing free text', async t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  const files = captureDownloads(w);
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const before = join(dir,'sample-before.json'), after = join(dir,'sample-after.json');
+  const out = join(dir,'changes.txt');
+  const compare = (a,b,...args) => spawnSync(process.execPath,
+    ['dist/cli.js','compare','--before',a,'--after',b,...args],{encoding:'utf8'});
+  fill();
+  enter('owner','Design');
+  enter('owner','Operations',1);
+  enter('action','Private note',1);
+  enter('due','2028-02-29',1);
+  enter('due','2028-03-01',2);
+  get('[value="0-0"]').click();
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  writeFileSync(before,first);
+  get('[value="0-0"]').click();
+  get('[value="1-2"]').click();
+  enter('contact','Private contact');
+  enter('owner','Finance',1);
+  enter('action','',1);
+  enter('due','2028-03-01',1);
+  enter('due','',2);
+  get('#draft-save').click();
+  const second = await files[1].text;
+  writeFileSync(after,second);
+  const groups = createKit().sections('website');
+  const expected = [
+    'Handoff changes',
+    '1 newly confirmed · 1 reopened',
+    '', 'Project details',
+    '- Added support contact',
+    '', groups[0].title,
+    '- Reopened · ' + groups[0].items[0],
+    '', groups[1].title,
+    '- Confirmed · ' + groups[1].items[2],
+    '- Changed owner',
+    '- Cleared open items',
+    '- Due date · 2028-02-29 → 2028-03-01',
+    '', groups[2].title,
+    '- Due date · 2028-03-01 → None',
+    '',
+  ].join('\n');
+  const result = compare(before,after);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stderr,'');
+  assert.equal(result.stdout,expected);
+  assert.equal(compare(before,after,'--out',out).status,0);
+  assert.equal(readFileSync(out,'utf8'),expected);
+  assert.equal(compare(before,after,'--out',before).status,2);
+  assert.equal(readFileSync(before,'utf8'),first);
+  assert.equal(readFileSync(after,'utf8'),second);
+  assert.equal(compare(before,before).stdout,'Handoff changes\nNo changes\n');
+  assert.match(compare(after,before).stdout,/Cleared support contact[\s\S]*Added open items[\s\S]*None → 2028-03-01/);
+});
+
 test('a saved draft resumes all sections in a fresh page after explicit replacement', async t => {
   const {get,enter,filterWork,fill,w} = page(t);
   const files = captureDownloads(w);

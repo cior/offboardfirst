@@ -37,11 +37,16 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   }
   function compareDraft(draft: Draft) {
     const current = snapshot();
-    const sameType = current.preset === draft.preset;
+    current.sections.forEach((section,i) => {
+      if (!followUp(panel.children[i]!,'due').validity.valid) section.due = 'Invalid date';
+    });
+    const {groups,reopened,cleared} = kit.draftChanges(current,draft,'preview');
     const warnings = [];
-    let reopened = 0, cleared = 0;
-    function group(title: string, rows: string[]) {
-      if (!rows.length) return;
+    if (current.preset !== draft.preset) {
+      warnings.push(`${kit.presets[current.preset].title} → ${kit.presets[draft.preset].title}. ` +
+        'This replaces the entire checklist. Checks are not compared across types.');
+    }
+    for (const {title,rows} of groups) {
       const heading = document.createElement('p');
       heading.textContent = title;
       const items = document.createElement('ul');
@@ -52,44 +57,6 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       }
       list.append(heading,items);
     }
-    // Describe edits without repeating names, contact details or open item text.
-    function describe(rows: string[], label: string, before: string, after: string) {
-      if (before === after) return;
-      const hadValue = Boolean(before.trim());
-      const hasValue = Boolean(after.trim());
-      const change = hadValue === hasValue ? 'Change' : hasValue ? 'Add' : 'Clear';
-      if (change === 'Clear') cleared++;
-      rows.push(`${change} ${label}`);
-    }
-    const labels = {
-      client:'client', agency:'agency', project:'project name',
-      warranty:'support or warranty', contact:'support contact',
-    };
-    const details: string[] = [];
-    for (const name of fields) describe(details,labels[name],current.details[name]!,draft.details[name]!);
-    group('Project details',details);
-    if (!sameType) {
-      // A checkbox at the same position can represent a different task.
-      warnings.push(`${kit.presets[current.preset].title} → ${kit.presets[draft.preset].title}. ` +
-        'This replaces the entire checklist. Checks are not compared across types.');
-    }
-    draft.sections.forEach((section,i) => {
-      const before = current.sections[i]!;
-      const rows: string[] = [];
-      if (sameType) section.items.forEach(({text,checked},j) => {
-        if (checked === before.items[j]!.checked) return;
-        if (!checked) reopened++;
-        rows.push(`${checked ? 'Confirm' : 'Reopen'} · ${text}`);
-      });
-      describe(rows,'owner',before.owner,section.owner);
-      describe(rows,'open items',before.action,section.action);
-      const due = followUp(panel.children[i]!,'due').validity.valid ? before.due : 'Invalid date';
-      if (due !== section.due) {
-        if (!section.due) cleared++;
-        rows.push(`Due date · ${due || 'None'} → ${section.due || 'None'}`);
-      }
-      group(section.title,rows);
-    });
     if (reopened) warnings.push(`${reopened} check${reopened === 1 ? '' : 's'} would reopen.`);
     if (cleared) warnings.push(`${cleared} field${cleared === 1 ? '' : 's'} would be cleared.`);
     changes.hidden = !list.childElementCount;
