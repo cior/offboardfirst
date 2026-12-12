@@ -8,6 +8,7 @@ const help = `offboardfirst — offline project handoffs
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst agenda --draft FILE [--draft FILE ...] [--as-of YYYY-MM-DD] [--out FILE]
+  offboardfirst calendar --draft FILE [--draft FILE ...] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
   offboardfirst bundle --draft FILE --out FILE
   offboardfirst bundle --preset website|webapp|retainer --client NAME --agency NAME
@@ -18,8 +19,9 @@ const help = `offboardfirst — offline project handoffs
 
 Status summarizes a saved draft as of today or a chosen date.
 Agenda numbers drafts in input order and lists open sections by deadline.
+Calendar saves dated open sections as all-day events numbered by draft.
 Compare shows changes between two drafts of the same project type.
-All three reports omit names and notes. Omit --out to print a report or preset bundle.
+These reports omit names and notes. Omit --out to print a text report or preset bundle.
 Bundle from a draft includes names and notes and requires --out.
 Output files must be new.`;
 
@@ -27,6 +29,7 @@ const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
   agenda: ['draft', 'as-of', 'out'],
+  calendar: ['draft', 'out'],
   compare: ['before', 'after', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
   message: ['client', 'agency', 'project', 'warranty', 'contact'],
@@ -60,6 +63,7 @@ function main([command, ...args]: string[]) {
   const allowed: string[] = options[command as keyof typeof options];
   const flags = new Map<string, string>();
   const drafts: string[] = [];
+  const multiple = command === 'agenda' || command === 'calendar';
   for (let i=0; i<args.length; i+=2) {
     const arg = args[i]!;
     const name = arg.slice(2);
@@ -67,7 +71,7 @@ function main([command, ...args]: string[]) {
     if (flags.has(name)) throw new Error(`Duplicate option --${name}.`);
     const value = args[i+1];
     if (!value?.trim() || value.startsWith('--')) throw new Error(`Missing value for --${name}.`);
-    if (command === 'agenda' && name === 'draft') drafts.push(value);
+    if (multiple && name === 'draft') drafts.push(value);
     else flags.set(name, value);
   }
   function required(name: string) {
@@ -83,12 +87,17 @@ function main([command, ...args]: string[]) {
   }
   const kit = createKit();
   if (command === 'audit') return output(kit.audit());
-  if (command === 'agenda') {
+  if (multiple) {
     if (!drafts.length) throw new Error('--draft is required.');
-    const today = kit.reportDate(flags.get('as-of'));
+    if (command === 'calendar') required('out');
     const seen = new Set<string>();
     const groups = drafts.map((path,i) => kit.draftRows(readDraft(path, kit, `Draft ${i + 1}`, seen)));
-    return output(kit.agenda(groups, today) + '\n');
+    if (command === 'calendar') {
+      const events = kit.agendaDeadlines(groups);
+      if (!events.length) throw new Error('No open sections with due dates.');
+      return output(kit.calendar(events, kit.calendarId()));
+    }
+    return output(kit.agenda(groups, kit.reportDate(flags.get('as-of'))) + '\n');
   }
   if (command === 'compare') {
     const before = required('before'), after = required('after');

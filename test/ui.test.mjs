@@ -996,11 +996,60 @@ test('offline meeting agenda matches the CLI and keeps the filename key out of b
   assert.equal(copy.disabled,true);
 });
 
-test('invalid agenda files never leave a partial or previous report available to copy', async t => {
+test('agenda calendars use only selected drafts and keep event IDs until the selection changes', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill} = editor;
+  const choose = agendaPicker(editor);
+  const files = captureDownloads(w);
+  const button = get('#agenda-calendar');
+  assert.equal(button.disabled,true);
+  fill();
+  get('#draft-save').click();
+  const undated = await files[0].text;
+  enter('due','2028-02-29');
+  enter('owner','Private team');
+  enter('action','Private note');
+  get('#draft-save').click();
+  const dated = await files[1].text;
+  enter('due','2028-03-15');
+  await choose(undated);
+  assert.equal(button.disabled,true);
+  assert.match(get('#agenda-status').textContent,/No open sections have due dates/);
+  await choose(undated,dated);
+  assert.match(get('#agenda-status').textContent,/Calendar includes 1 event\./);
+  get('#agenda-key').open = true;
+  assert.equal(button.disabled,false);
+  assert.equal(files.length,2);
+  button.click();
+  assert.equal(files[2].name,'handoff-agenda.ics');
+  assert.equal(files[2].type,'text/calendar;charset=utf-8');
+  const text = await files[2].text;
+  assert.deepEqual(text.match(/^SUMMARY:.+$/gm),['SUMMARY:Draft 2: Repository & asset transfer']);
+  assert.deepEqual(text.match(/^DTSTART.+$/gm),['DTSTART;VALUE=DATE:20280229']);
+  assert.doesNotMatch(text,/private|Acme|Northwind|Site refresh|licensed media/i);
+  const uid = text.match(/^UID:.+$/m)[0];
+  const date = get('#agenda-date');
+  date.value = '';
+  date.dispatchEvent(new w.Event('input'));
+  assert.equal(button.disabled,true);
+  date.value = '2028-03-01';
+  date.dispatchEvent(new w.Event('input'));
+  button.click();
+  assert.ok((await files[3].text).includes(uid));
+  await choose(dated);
+  button.click();
+  assert.ok(!(await files[4].text).includes(uid));
+  get('#agenda-clear').click();
+  assert.equal(button.disabled,true);
+  assert.equal(get('#download-dates').disabled,false);
+});
+
+test('invalid agenda files never leave a partial or previous report available to copy or download', async t => {
   const editor = page(t);
   const {get,w} = editor;
   const choose = agendaPicker(editor);
   const files = captureDownloads(w);
+  editor.enter('due','2028-02-29');
   get('#draft-save').click();
   const good = await files[0].text;
   const malformed = new TextEncoder().encode(good.replace('"client": ""','"client": "~"'));
@@ -1012,12 +1061,14 @@ test('invalid agenda files never leave a partial or previous report available to
     {size:10,arrayBuffer:async () => { throw new Error('Private path'); }}]) {
     await choose(good);
     assert.equal(get('#copy-agenda').disabled,false);
+    assert.equal(get('#agenda-calendar').disabled,false);
     await choose(good,bad);
     assert.match(get('#agenda-status').textContent,/Could not read Draft 2/);
     assert.doesNotMatch(get('#agenda').textContent,/Private note|Private path|private-</);
     assert.equal(get('#agenda-preview').textContent,'');
     assert.equal(get('#agenda-key').hidden,true);
     assert.equal(get('#copy-agenda').disabled,true);
+    assert.equal(get('#agenda-calendar').disabled,true);
   }
   assert.equal(readOversize,false);
 });

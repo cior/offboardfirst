@@ -1,7 +1,8 @@
 import type {createKit} from './core.js';
 
 // Embedded in the offline page. Keep only report rows and a separate, private filename key.
-export function bindAgenda(kit: ReturnType<typeof createKit>) {
+export function bindAgenda(kit: ReturnType<typeof createKit>,
+                           download: (text: string, type: string, name: string) => void) {
   const byId = (id: string) => document.getElementById(id)!;
   const picker = byId('agenda-files') as HTMLInputElement;
   const date = byId('agenda-date') as HTMLInputElement;
@@ -9,8 +10,11 @@ export function bindAgenda(kit: ReturnType<typeof createKit>) {
   const names = byId('agenda-names');
   const preview = byId('agenda-preview');
   const copy = byId('copy-agenda') as HTMLButtonElement;
+  const calendar = byId('agenda-calendar') as HTMLButtonElement;
   const status = byId('agenda-status');
   let groups: ReturnType<typeof kit.draftRows>[] = [];
+  let events: ReturnType<typeof kit.agendaDeadlines> = [];
+  let calendarId = '';
   let generation = 0;
 
   function render() {
@@ -18,16 +22,21 @@ export function bindAgenda(kit: ReturnType<typeof createKit>) {
     const valid = kit.validDate(date.value);
     preview.textContent = valid ? kit.agenda(groups, date.value) : '';
     preview.hidden = copy.disabled = !valid;
-    status.textContent = valid ? 'Agenda ready to review.' : 'Choose a valid meeting date.';
+    calendar.disabled = !valid || !events.length;
+    status.textContent = !valid ? 'Choose a valid meeting date.' : events.length
+      ? `Agenda ready to review. Calendar includes ${events.length} event${events.length === 1 ? '' : 's'}.`
+      : 'Agenda ready to review. No open sections have due dates to export.';
   }
   function clear() {
     generation++;
     groups = [];
+    events = [];
+    calendarId = '';
     picker.value = '';
     key.open = false;
     names.replaceChildren();
     preview.textContent = status.textContent = '';
-    key.hidden = preview.hidden = copy.disabled = true;
+    key.hidden = preview.hidden = copy.disabled = calendar.disabled = true;
   }
   function reset() {
     clear();
@@ -36,6 +45,12 @@ export function bindAgenda(kit: ReturnType<typeof createKit>) {
   byId('details').addEventListener('reset', reset);
   byId('agenda-clear').onclick = reset;
   byId('agenda-open').onclick = () => picker.click();
+  calendar.onclick = () => {
+    if (!events.length || !kit.validDate(date.value)) return;
+    calendarId ||= kit.calendarId();
+    download(kit.calendar(events, calendarId), 'text/calendar', 'handoff-agenda.ics');
+    status.textContent = 'Calendar download requested. Import the file in your calendar app.';
+  };
   date.oninput = date.onchange = render;
   picker.onchange = async () => {
     const files = Array.from(picker.files ?? []);
@@ -59,6 +74,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>) {
       }
     }
     groups = rows;
+    events = kit.agendaDeadlines(groups);
     files.forEach((file,i) => {
       const item = document.createElement('li');
       item.textContent = `Draft ${i + 1} · ${file.name}`;

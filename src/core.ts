@@ -206,7 +206,7 @@ export function createKit() {
       if (remaining.length) parts.push(`${remaining.length} unchecked`);
       if (action) parts.push('Open items');
       if (!owner) parts.push('Needs owner');
-      return {date, text: parts.join(' · ')};
+      return {date, title, text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -227,10 +227,11 @@ export function createKit() {
   function draftRows(draft: Draft) {
     return statusRows(draft.preset, checkedItems(draft), draft.sections);
   }
+  function agendaRows(groups: ReturnType<typeof draftRows>[]) {
+    return groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1}))).sort(byDeadline);
+  }
   function agenda(groups: ReturnType<typeof draftRows>[], today: string) {
-    const rows = groups.flatMap((group,i) => group.map(({date,text}) => ({
-      date, text:`- Draft ${i + 1} · ${timing(date, today)} · ${text}`,
-    }))).sort(byDeadline);
+    const rows = agendaRows(groups);
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;
     const undated = rows.filter(row => !row.date).length;
@@ -240,7 +241,13 @@ export function createKit() {
         ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`,
     ];
     if (!rows.length) lines.push('No open work');
-    return [...lines, ...rows.map(row => row.text)].join('\n');
+    return [...lines, ...rows.map(({draft,date,text}) =>
+      `- Draft ${draft} · ${timing(date, today)} · ${text}`)].join('\n');
+  }
+  function agendaDeadlines(groups: ReturnType<typeof draftRows>[]) {
+    // A selection is immutable. Number events across the entire selection to keep UIDs distinct.
+    return agendaRows(groups).filter(row => row.date).map(({draft,date,title},index) =>
+      ({index, summary:`Draft ${draft}: ${title}`, due:date}));
   }
 
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
@@ -249,6 +256,9 @@ export function createKit() {
       if (!validDate(due)) return [];
       return [{index, summary:`Handoff: ${title}`, due}];
     }).sort((a,b) => a.due.localeCompare(b.due));
+  }
+  function calendarId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
   }
   function calendar(events: ReturnType<typeof deadlines>, handoffId: string) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -309,5 +319,5 @@ export function createKit() {
     ].join('\n');
   }
   return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, draftRows, agenda, statusUpdate,
-    draftLimit, draftFields, parseDraft, draftChanges, deadlines, calendar, message, bundle, audit};
+    draftLimit, draftFields, parseDraft, draftChanges, deadlines, agendaDeadlines, calendarId, calendar, message, bundle, audit};
 }

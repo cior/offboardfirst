@@ -152,6 +152,20 @@ Each dated section with an unchecked task or an open item gets one all-day event
 
 The export is a snapshot. Change or remove imported events in your calendar app and set any alerts there. Importing again may create duplicates.
 
+### Combine deadlines from saved drafts
+
+Under **Plan a meeting across saved drafts**, choose the latest draft for each project. Review the agenda and choose **Download agenda calendar (.ics)**. The file includes one all-day event for each dated open section, including overdue work. The meeting date changes the agenda labels only. Your current checklist stays separate.
+
+Event titles use the agenda's draft numbers, such as `Draft 2: Repository & asset transfer`. Check **Show filenames (private)** to match numbers to projects. Filenames, client details, owners, notes and task wording stay out of the calendar.
+
+To create the same kind of calendar from the command line, pass the drafts in the same order as your agenda.
+
+```sh
+node dist/cli.js calendar --draft site.json --draft app.json --out deadlines.ics
+```
+
+The command requires a new output file. If a draft is invalid, a file is repeated or no open section has a due date, it writes nothing. Each command run or new file selection creates fresh event IDs. Import the snapshot only once to avoid duplicates.
+
 ## Command line
 
 The examples use the local build. Optionally run `npm link` to use `offboardfirst` in place of `node dist/cli.js`. There is no npm release required.
@@ -173,6 +187,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | `audit` | Five day-one checks to print or paste into a ticket |
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
 | `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
+| `calendar --draft FILE [--draft FILE ...] --out FILE` | One calendar of due dates across saved drafts, labeled by draft number |
 | `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |
 | `bundle --draft FILE --out FILE` | Full Markdown handoff from saved checks, follow-ups and project details |
 | `bundle --preset TYPE` | Fresh Markdown checklist, editable support summary and client message |

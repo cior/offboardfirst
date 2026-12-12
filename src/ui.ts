@@ -206,7 +206,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       }
     };
   }
-  setupAgenda(kit);
+  setupAgenda(kit, download);
   bindCopy(byId('copy-agenda'), agendaPreview, 'Agenda copied.', byId('agenda-status'));
   bindCopy(byId('copy-update'), update, 'Status update copied.', updateStatus);
   bindCopy(copyWork, work, 'Open work copied.', workStatus);
@@ -225,7 +225,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   downloadDates.onclick = () => {
     const events = refresh();
     if (!events.length) return;
-    handoffId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
+    handoffId ||= kit.calendarId();
     download(kit.calendar(events, handoffId), 'text/calendar', 'handoff-dates.ics');
     dateStatus.textContent = 'Calendar download requested. Import the file in your calendar app.';
   };
@@ -362,8 +362,9 @@ export function buildUi() {
 </div>
 <details id="agenda-key" hidden><summary>Show filenames (private)</summary><ul id="agenda-names"></ul></details>
 <pre id="agenda-preview" hidden></pre>
-<small>Review the dates and section titles before sharing. The copied agenda omits filenames, names, notes and task wording.</small>
-<button id="copy-agenda" disabled>Copy agenda</button>
+<small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated open sections, even if overdue. Importing again may create duplicates.</small>
+<div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>
+<button id="agenda-calendar" disabled>Download agenda calendar (.ics)</button></div>
 <div role="status" id="agenda-status"></div>
 </details>
 <footer id="note"></footer>

@@ -162,6 +162,62 @@ test('agenda rejects repeated files, invalid dates and bad later drafts without 
   assert.equal(run('status',...input,...input).status,2);
 });
 
+test('calendar keeps matching deadlines distinct and omits undated, completed and private content', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const first = draft('website'), second = draft('webapp');
+  for (const section of first.sections) section.items.forEach(item => item.checked = true);
+  first.sections[0].due = '2028-01-01';
+  Object.assign(first.sections[1],{owner:'Private team',action:'Private note',due:'2028-02-29'});
+  second.sections[0].due = '2028-02-28';
+  second.sections[1].due = '2028-02-29';
+  const a = join(dir,'private-site.json'), b = join(dir,'private-app.json'), out = join(dir,'dates.ics');
+  writeFileSync(a,JSON.stringify(first));
+  writeFileSync(b,JSON.stringify(second));
+  const save = () => run('calendar','--draft',a,'--draft',b,'--out',out);
+  const result = save();
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,'Wrote ' + out + '\n');
+  const text = readFileSync(out,'utf8');
+  assert.doesNotMatch(text,/private|licensed media|deployment runbook|ATTENDEE|ORGANIZER/i);
+  const lines = text.split('\r\n');
+  assert.ok(lines.every(line => !/[\r\n]/.test(line) && Buffer.byteLength(line) <= 75));
+  assert.equal(new Set(lines.filter(line => line.startsWith('UID:'))).size,3);
+  assert.deepEqual(lines.filter(line => /^(DTSTART|SUMMARY)/.test(line)),[
+    'DTSTART;VALUE=DATE:20280228','SUMMARY:Draft 2: Repository & asset transfer',
+    'DTSTART;VALUE=DATE:20280229','SUMMARY:Draft 1: DNS\\, hosting & billing ownership',
+    'DTSTART;VALUE=DATE:20280229','SUMMARY:Draft 2: DNS\\, hosting & billing ownership',
+  ]);
+  assert.equal(save().status,2);
+  assert.equal(readFileSync(out,'utf8'),text);
+});
+
+test('calendar requires a new output and a complete, valid selection with dated work', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const a = join(dir,'private.json'), b = join(dir,'private-bad.json'), out = join(dir,'dates.ics');
+  const file = draft('retainer');
+  writeFileSync(a,JSON.stringify(file));
+  const input = ['--draft',a], output = ['--out',out];
+  function reject(reason,...args) {
+    const result = run('calendar',...args);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,/private/i);
+    assert.equal(existsSync(out),false);
+  }
+  reject(/--draft is required/,...output);
+  reject(/--out is required/,...input);
+  reject(/No open sections with due dates/,...input,...output);
+  file.sections[0].due = '2028-02-29';
+  writeFileSync(a,JSON.stringify(file));
+  writeFileSync(b,'Private text');
+  reject(/Repeated file for Draft 2/,...input,...input,...output);
+  reject(/Could not read Draft 2/,...input,'--draft',b,...output);
+  reject(/Unsupported option/,...input,'--as-of','2028-03-01',...output);
+});
+
 test('compare rejects missing, incompatible and altered drafts before writing a report', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
