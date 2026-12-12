@@ -6,6 +6,7 @@ function mount(kit: ReturnType<typeof createKit>) {
   const form = byId('details') as HTMLFormElement;
   const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
   const panel = byId('groups');
+  const followUp = byId('follow-up') as HTMLTemplateElement;
   const outputs = byId('outputs');
   const status = byId('status');
   const preview = byId('preview') as HTMLTextAreaElement;
@@ -22,6 +23,8 @@ function mount(kit: ReturnType<typeof createKit>) {
       kit.sections(key).forEach((group,i) => {
         const section = document.createElement('section');
         const heading = document.createElement('h3');
+        heading.id = `group-${i}`;
+        section.setAttribute('aria-labelledby', heading.id);
         heading.textContent = `0${i+1}   ${group.title}`;
         section.append(heading);
         group.items.forEach((text,j) => {
@@ -35,11 +38,18 @@ function mount(kit: ReturnType<typeof createKit>) {
           label.append(box, span);
           section.append(label);
         });
+        section.append(followUp.content.cloneNode(true));
         panel.append(section);
       });
     }
-    const boxes = [...panel.querySelectorAll<HTMLInputElement>('input')];
+    const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const checked = new Set(boxes.filter(box => box.checked).map(box => box.value));
+    const followUps = [...panel.querySelectorAll('details')].map(details => {
+      const read = (name: string) => details.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value.trim();
+      const owner = read('owner'), due = read('due'), action = read('action');
+      details.querySelector('summary')!.textContent = owner || due || action ? 'Edit follow-up' : 'Add follow-up';
+      return {owner, due, action};
+    });
     byId('count').textContent = `${checked.size} of ${boxes.length} confirmed`;
     const progress = byId('progress') as HTMLProgressElement;
     progress.max = boxes.length;
@@ -53,7 +63,7 @@ function mount(kit: ReturnType<typeof createKit>) {
     outputs.querySelectorAll('button').forEach(button => button.disabled = !ready);
     byId('hint').hidden = ready;
     preview.value = ready ? kit.message(fields) : '';
-    byId('markdown').textContent = ready ? kit.bundle(key, fields, checked) : '';
+    byId('markdown').textContent = ready ? kit.bundle(key, fields, checked, followUps) : '';
   }
   form.addEventListener('submit', event => event.preventDefault());
   document.addEventListener('input', refresh);
@@ -132,7 +142,7 @@ export function buildUi() {
 <form id="details" autocomplete="off">
 <div class="row"><h2>Project details</h2><button id="clear" type="button">Reset all</button></div>
 <label>Project type<select name="preset"><option value="website">Website</option><option value="webapp">Web app</option><option value="retainer">Retainer</option></select></label>
-<small>Changing type resets the checklist.</small>
+<small>Changing type clears all checks and follow-ups.</small>
 <label>Client<input name="client" placeholder="Acme Bakery" required></label>
 <label>Agency<input name="agency" placeholder="Northwind Studio" required></label>
 <label>Project name<input name="project" placeholder="Website redesign"></label>
@@ -143,6 +153,17 @@ export function buildUi() {
 </div>
 <article><div class="row"><h2>Transfer checklist</h2><span id="count"></span></div>
 <progress id="progress" aria-label="Checklist progress" value="0" max="12"></progress>
+<template id="follow-up">
+<details>
+<summary>Add follow-up</summary>
+<small>Included in shared Markdown only. Leave out passwords and access codes.</small>
+<div class="follow-up">
+<label>Owner<input name="owner" autocomplete="off" placeholder="e.g. Project lead"></label>
+<label>Due date<input name="due" type="date" autocomplete="off"></label>
+<label>Open items<input name="action" autocomplete="off" placeholder="What still needs to happen?"></label>
+</div>
+</details>
+</template>
 <div id="groups"></div></article>
 </div>
 <section id="outputs">

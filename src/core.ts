@@ -8,6 +8,12 @@ export interface Details {
 
 export type Preset = 'website' | 'webapp' | 'retainer';
 
+interface FollowUp {
+  owner: string;
+  due: string;
+  action: string;
+}
+
 // The offline page embeds this same self-contained factory. Keep it free of imports.
 export function createKit() {
   const disclaimer = 'Editable project offboarding checklist and summary. This is not a legal contract or legal advice.';
@@ -78,7 +84,8 @@ export function createKit() {
       `Thanks,\n${clean(d.agency)}`,
     ].join('\n\n');
   }
-  function bundle(key: Preset, d: Details, checked: ReadonlySet<string> = new Set()) {
+  function bundle(key: Preset, d: Details, checked: ReadonlySet<string> = new Set(),
+                  followUps: readonly FollowUp[] = []) {
     const lines = [
       `# ${markdown(d.project)} — project handoff`, '', disclaimer, '',
       `**Client:** ${markdown(d.client)}  `, `**Agency:** ${markdown(d.agency)}  `,
@@ -87,7 +94,15 @@ export function createKit() {
     for (const [i, group] of sections(key).entries()) {
       lines.push(`## ${group.title}`, '');
       group.items.forEach((item,j) => lines.push(`- [${checked.has(`${i}-${j}`) ? 'x' : ' '}] ${item}`));
-      lines.push('', 'Owner / due date / open items: [Confirm with client]', '');
+      const followUp = followUps[i];
+      if (followUp && (followUp.owner || followUp.due || followUp.action)) {
+        lines.push('',
+          `- **Owner:** ${markdown(followUp.owner) || '[Confirm with client]'}`,
+          `- **Due date:** ${markdown(followUp.due) || '[Confirm with client]'}`,
+          `- **Open items:** ${markdown(followUp.action) || '[Confirm with client]'}`, '');
+      } else {
+        lines.push('', 'Owner / due date / open items: [Confirm with client]', '');
+      }
     }
     lines.push(
       `**Coverage and dates:** ${markdown(d.warranty || '') || '[Confirm agreed terms and end date]'}  `,

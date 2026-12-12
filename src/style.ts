@@ -17,18 +17,22 @@ h1 { font:normal clamp(36px,6vw,64px)/1.1 Georgia,serif; letter-spacing:-.045em;
 form,article,#outputs { background:var(--paper); padding:clamp(18px,3vw,30px); border:1px solid var(--line); border-radius:16px }
 h2 { letter-spacing:-.6px; font-size:22px }
 h3 { font-size:17px; line-height:1.4; white-space:pre-wrap; margin:0 0 12px }
-form label { display:block; margin-top:18px; font-weight:600; font-size:14px }
+form label,.follow-up label { display:block; margin-top:18px; font-weight:600; font-size:14px }
 input,select,button,textarea { font:inherit; color:inherit }
-form input,select,textarea { display:block; width:100%; border:1px solid #b6c4bd; background:white; padding:11px; border-radius:7px; font-weight:400; font-size:16px; margin-top:6px }
+form input,.follow-up input,select,textarea { display:block; width:100%; min-width:0; border:1px solid #b6c4bd; background:white; padding:11px; border-radius:7px; font-weight:400; font-size:16px; margin-top:6px }
 small { display:block; color:var(--sub); margin-top:8px }
-button,summary,select,#groups label,input[type=checkbox] { cursor:pointer }
+button,summary,select,#groups section>label,input[type=checkbox] { cursor:pointer }
 button { border-radius:8px; border:1px solid var(--teal); color:var(--teal); background:transparent; font-size:14px; padding:11px 16px; font-weight:650 }
 button:hover:enabled { background:#e6f5e9 }
 #clear { padding:5px 0; border:none; text-decoration:underline; font-size:13px }
 #count,summary,#status { color:var(--teal) }
 progress { display:block; width:100%; height:10px; margin:18px 0 24px; accent-color:var(--teal) }
 #groups section+section { border-top:1px solid var(--line); margin-top:14px; padding-top:20px }
-#groups label { display:flex; gap:12px; padding:7px 0; font-size:15px }
+#groups section>label { display:flex; gap:12px; padding:7px 0; font-size:15px }
+#groups details { margin:8px 0; font-size:14px }
+.follow-up { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); column-gap:12px }
+.follow-up label { min-width:0; margin-top:10px }
+.follow-up label:last-child { grid-column:1/-1 }
 input[type=checkbox] { flex:none; width:18px; height:18px; margin:3px 0 0; accent-color:var(--teal) }
 input:checked+span { color:var(--sub); text-decoration:line-through }
 #outputs { margin-top:22px }

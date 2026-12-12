@@ -19,8 +19,11 @@ node dist/cli.js ui --out offboardfirst.html
 Open `offboardfirst.html` in a browser. Once generated, the HTML file works by itself, including on a machine without Node.js. No web server is needed.
 
 1. Choose the project type and enter the client and agency names. Optionally add a project name, agreed support terms and contact.
-2. Review the 12 checks with the client. Confirm the client has independent access before the agency leaves. Changing the project type clears the checks.
-3. Review the Markdown and copy the client message. Download the Markdown to keep the checked items and add owners, dates and open issues.
+2. Review the 12 checks with the client. Confirm the client has independent access before the agency leaves.
+3. Choose **Add follow-up** under any section to record an owner, a due date and open items. For example, the project lead might still need to confirm a plugin renewal date. Adding a follow-up leaves the checkboxes unchanged.
+4. Open **Review Markdown** before copying or downloading the handoff. The Markdown includes all follow-ups, even when collapsed. Blank fields stay open for confirmation. **Copy message** copies only the client message.
+
+Download your handoff before changing the project type, using **Reset all** or closing the page. Each clears the checks and follow-ups.
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
 

@@ -46,6 +46,60 @@ test('progress and exports reflect checks and reset on preset changes', t => {
   assert.match(get('#markdown').textContent,/final report/);
   assert.doesNotMatch(get('#markdown').textContent,/licensed media|\[x\]/);
 });
+test('follow-ups stay with their section and out of progress and the client message', t => {
+  const {get,enter,fill,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  fill();
+  const original = get('#markdown').textContent;
+  const message = get('#preview').value;
+  get('#groups summary').click();
+  enter('owner','  Design team  ');
+  enter('due','2027-01-05');
+  enter('action','Send <draft> & [notes](example)');
+  get('#groups summary').click();
+  assert.equal(get('#groups summary').textContent,'Edit follow-up');
+  const billing = get('#group-1').parentElement.querySelector('[name=owner]');
+  billing.value = 'Finance team';
+  billing.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(get('#count').textContent,'0 of 12 confirmed');
+  assert.equal(get('#progress').max,12);
+  get('#groups input[type=checkbox]').click();
+  assert.equal(get('#progress').value,1);
+  get('[data-copy="message"]').click();
+  get('[data-copy="bundle"]').click();
+  assert.equal(copied[0],message);
+  assert.equal(copied[1],get('#markdown').textContent);
+  const [,assets,billingSection,access] = copied[1].split('\n## ');
+  assert.ok(assets.includes('**Owner:** Design team'));
+  assert.ok(assets.includes('**Due date:** 2027-01-05'));
+  assert.ok(assets.includes('**Open items:** Send &lt;draft&gt; &amp; \\[notes\\](example)'));
+  assert.doesNotMatch(assets,/Finance team/);
+  assert.ok(billingSection.includes('**Owner:** Finance team'));
+  assert.ok(billingSection.includes('**Due date:** [Confirm with client]'));
+  assert.ok(access.includes('Owner / due date / open items: [Confirm with client]'));
+  enter('owner','  ');
+  enter('due','');
+  enter('action','');
+  billing.value = '';
+  get('#groups input[type=checkbox]').click();
+  assert.equal(get('#groups summary').textContent,'Add follow-up');
+  assert.equal(get('#markdown').textContent,original);
+});
+test('switching types and resetting discard all follow-up fields', t => {
+  const {get,enter,fill,w} = page(t);
+  fill();
+  for (const reset of [() => enter('preset','webapp'), () => get('#clear').click()]) {
+    enter('owner','Project lead');
+    enter('due','2027-02-01');
+    enter('action','Verify renewal');
+    assert.match(get('#markdown').textContent,/Verify renewal/);
+    reset();
+    fill();
+    for (const input of w.document.querySelectorAll('.follow-up input')) assert.equal(input.value,'');
+    assert.doesNotMatch(get('#markdown').textContent,/Project lead|2027-02-01|Verify renewal/);
+  }
+});
 test('input stays text, including markup and punctuation', t => {
   const {get,fill,enter} = page(t);
   fill();
@@ -81,13 +135,14 @@ test('clipboard fallback selects the content for manual copying', t => {
   assert.match(get('#status').textContent,/Clipboard unavailable/);
 });
 test('download is click-only and includes current checklist state', async t => {
-  const {get,fill,w} = page(t);
+  const {get,fill,w,enter} = page(t);
   let file, name;
   w.URL.createObjectURL = blob => {file=blob; return 'blob:local';};
   w.URL.revokeObjectURL = () => {};
   w.HTMLAnchorElement.prototype.click = function() {name=this.download;};
   fill();
   get('#groups input').click();
+  enter('action','Send source files');
   assert.equal(file,undefined);
   get('#download').click();
   assert.equal(name,'project-handoff.md');
@@ -99,6 +154,7 @@ test('download is click-only and includes current checklist state', async t => {
   });
   assert.equal(text,get('#markdown').textContent);
   assert.match(text,/- \[x\]/);
+  assert.match(text,/Send source files/);
 });
 test('clearing required inputs or resetting removes stale output', t => {
   const {get,fill,enter} = page(t);
