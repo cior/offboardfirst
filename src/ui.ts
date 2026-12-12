@@ -9,6 +9,9 @@ function mount(kit: ReturnType<typeof createKit>) {
   const followUp = byId('follow-up') as HTMLTemplateElement;
   const outputs = byId('outputs');
   const status = byId('status');
+  const workStatus = byId('work-status');
+  const work = byId('work');
+  const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
   const preview = byId('preview') as HTMLTextAreaElement;
   let activePreset = '';
   let revision = 0;
@@ -16,6 +19,7 @@ function mount(kit: ReturnType<typeof createKit>) {
   function refresh() {
     revision++;
     status.textContent = '';
+    workStatus.textContent = '';
     const key = kit.preset(value('preset'));
     if (activePreset !== key) {
       activePreset = key;
@@ -51,6 +55,12 @@ function mount(kit: ReturnType<typeof createKit>) {
       return {owner, due, action};
     });
     byId('count').textContent = `${checked.size} of ${boxes.length} confirmed`;
+    const openWork = kit.openWork(key, checked, followUps);
+    work.textContent = openWork;
+    work.hidden = !openWork;
+    copyWork.disabled = !openWork;
+    byId('work-empty').hidden = Boolean(openWork);
+    byId('work-summary').textContent = openWork ? 'Review and copy open work' : 'No open work';
     const progress = byId('progress') as HTMLProgressElement;
     progress.max = boxes.length;
     progress.value = checked.size;
@@ -74,38 +84,37 @@ function mount(kit: ReturnType<typeof createKit>) {
     refresh();
     (form.elements.namedItem('client') as HTMLInputElement).focus();
   };
-  function currentText(kind: string) {
-    return kind === 'message' ? preview.value : byId('markdown').textContent || '';
-  }
-  for (const button of outputs.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+  function bindCopy(button: HTMLElement, target: HTMLElement, success: string, feedback = status) {
     button.onclick = async () => {
       refresh();
-      const kind = button.dataset.copy!;
-      const text = currentText(kind);
+      const text = target === preview ? preview.value : target.textContent;
       if (!text) return;
       const atClick = revision;
       try {
         await navigator.clipboard.writeText(text);
-        if (revision === atClick) status.textContent = kind === 'message' ? 'Message copied.' : 'Markdown copied.';
+        if (revision === atClick) feedback.textContent = success;
       } catch {
         if (revision !== atClick) return;
-        if (kind === 'message') {
+        if (target === preview) {
           preview.focus();
           preview.select();
         } else {
-          (byId('source') as HTMLDetailsElement).open = true;
+          target.closest('details')!.open = true;
           const range = document.createRange();
-          range.selectNodeContents(byId('markdown'));
+          range.selectNodeContents(target);
           window.getSelection()?.removeAllRanges();
           window.getSelection()?.addRange(range);
         }
-        status.textContent = 'Clipboard unavailable. Press Ctrl+C or ⌘C to copy the selection.';
+        feedback.textContent = 'Clipboard unavailable. Press Ctrl+C or ⌘C to copy the selection.';
       }
     };
   }
+  bindCopy(copyWork, work, 'Open work copied.', workStatus);
+  bindCopy(document.querySelector('[data-copy="bundle"]')!, byId('markdown'), 'Markdown copied.');
+  bindCopy(document.querySelector('[data-copy="message"]')!, preview, 'Message copied.');
   byId('download').onclick = () => {
     refresh();
-    const text = currentText('bundle');
+    const text = byId('markdown').textContent;
     if (!text) return;
     const url = URL.createObjectURL(new Blob([text], {type:'text/markdown;charset=utf-8'}));
     const link = document.createElement('a');
@@ -156,7 +165,7 @@ export function buildUi() {
 <template id="follow-up">
 <details>
 <summary>Add follow-up</summary>
-<small>Included in shared Markdown only. Leave out passwords and access codes.</small>
+<small>Included in Markdown and the open work list. Leave out passwords and access codes.</small>
 <div class="follow-up">
 <label>Owner<input name="owner" autocomplete="off" placeholder="e.g. Project lead"></label>
 <label>Due date<input name="due" type="date" autocomplete="off"></label>
@@ -164,7 +173,16 @@ export function buildUi() {
 </div>
 </details>
 </template>
-<div id="groups"></div></article>
+<div id="groups"></div>
+<details id="work-review">
+<summary id="work-summary">Review and copy open work</summary>
+<small>Review unchecked tasks, open items, owners and dates before sharing. Clear resolved items in each follow-up.</small>
+<pre id="work"></pre>
+<p id="work-empty" hidden>All checks are confirmed and no open items remain.</p>
+<button data-copy="work" disabled>Copy open work</button>
+<div role="status" id="work-status"></div>
+</details>
+</article>
 </div>
 <section id="outputs">
 <h2>Client handoff</h2>

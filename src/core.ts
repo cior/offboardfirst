@@ -73,6 +73,22 @@ export function createKit() {
       ]},
     ];
   }
+  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+    const groups: string[] = [];
+    for (const [i, group] of sections(key).entries()) {
+      const remaining = group.items.filter((_, j) => !checked.has(`${i}-${j}`));
+      const followUp = followUps[i];
+      const action = clean(followUp?.action);
+      if (!remaining.length && !action) continue;
+      const lines = [group.title, ...remaining.map(item => `- ${item}`)];
+      if (action) lines.push(`- ${action}`);
+      const owner = clean(followUp?.owner), due = clean(followUp?.due);
+      if (owner) lines.push(`Owner: ${owner}`);
+      if (due) lines.push(`Due: ${due}`);
+      groups.push(lines.join('\n'));
+    }
+    return groups.join('\n\n');
+  }
   function message(d: Details) {
     const coverage = clean(d.warranty);
     const contact = clean(d.contact);
@@ -121,5 +137,5 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, message, bundle, audit};
+  return {disclaimer, presets, preset, sections, openWork, message, bundle, audit};
 }

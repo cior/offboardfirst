@@ -27,6 +27,12 @@ Download your handoff before changing the project type, using **Reset all** or c
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
 
+## Share just the open work
+
+Choose **Review and copy open work** below the checklist to prepare a plain-text update for a ticket or email. You can do this before entering client and agency names. Review the list, then choose **Copy open work**. It includes unchecked tasks and open items by section, along with any owners and dates you entered. It omits the project details form and client message.
+
+For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
+
 ## Command line
 
 The examples use the local build. Optionally run `npm link` to use `offboardfirst` in place of `node dist/cli.js`. There is no npm release required.

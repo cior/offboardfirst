@@ -86,6 +86,54 @@ test('follow-ups stay with their section and out of progress and the client mess
   assert.equal(get('#groups summary').textContent,'Add follow-up');
   assert.equal(get('#markdown').textContent,original);
 });
+test('open work copies only unchecked tasks and their section follow-ups', async t => {
+  const {get,enter,fill,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  get('#work-summary').click();
+  const copy = get('[data-copy="work"]');
+  copy.click();
+  assert.equal(copied[0].match(/^- /gm).length,12);
+  fill();
+  enter('warranty','Extended coverage');
+  enter('contact','Support desk');
+  enter('owner','Design team');
+  enter('due','2027-01-05');
+  get('#groups input').click();
+  copy.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(copied.length,2);
+  assert.equal(copied[1],get('#work').textContent);
+  assert.equal(copied[1].match(/^- /gm).length,11);
+  assert.doesNotMatch(copied[1],/licensed media|Acme Bakery|Northwind Studio|Site refresh|Extended coverage|Support desk|Thanks/);
+  assert.match(copied[1],/Owner: Design team\nDue: 2027-01-05\n\nDNS, hosting/);
+  assert.equal(get('#work-status').textContent,'Open work copied.');
+  assert.equal(get('#status').textContent,'');
+});
+test('open items survive completed checks until cleared, with manual copy fallback', t => {
+  const {get,enter,w} = page(t);
+  get('#work-summary').click();
+  enter('owner','Design team');
+  enter('due','2027-01-05');
+  enter('action','Send <logo> & notes');
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  assert.equal(get('#count').textContent,'12 of 12 confirmed');
+  const copy = get('[data-copy="work"]');
+  copy.click();
+  assert.equal(get('#work logo'),null);
+  assert.equal(w.getSelection().toString(),
+    'Repository & asset transfer\n- Send <logo> & notes\nOwner: Design team\nDue: 2027-01-05');
+  assert.match(get('#work-status').textContent,/Clipboard unavailable/);
+  enter('action','  ');
+  assert.equal(get('#work-status').textContent,'');
+  assert.equal(get('#work').textContent,'');
+  assert.equal(get('#work-empty').hidden,false);
+  assert.equal(copy.disabled,true);
+  get('#groups input').click();
+  assert.equal(copy.disabled,false);
+  assert.equal(get('#work-empty').hidden,true);
+  assert.match(get('#work').textContent,/licensed media/);
+});
 test('switching types and resetting discard all follow-up fields', t => {
   const {get,enter,fill,w} = page(t);
   fill();
@@ -94,7 +142,10 @@ test('switching types and resetting discard all follow-up fields', t => {
     enter('due','2027-02-01');
     enter('action','Verify renewal');
     assert.match(get('#markdown').textContent,/Verify renewal/);
+    assert.match(get('#work').textContent,/Verify renewal/);
     reset();
+    assert.doesNotMatch(get('#work').textContent,/Project lead|2027-02-01|Verify renewal/);
+    assert.match(get('#work').textContent,get('[name=preset]').value === 'webapp' ? /deployment runbook/ : /licensed media/);
     fill();
     for (const input of w.document.querySelectorAll('.follow-up input')) assert.equal(input.value,'');
     assert.doesNotMatch(get('#markdown').textContent,/Project lead|2027-02-01|Verify renewal/);

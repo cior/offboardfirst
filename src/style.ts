@@ -25,11 +25,14 @@ button,summary,select,#groups section>label,input[type=checkbox] { cursor:pointe
 button { border-radius:8px; border:1px solid var(--teal); color:var(--teal); background:transparent; font-size:14px; padding:11px 16px; font-weight:650 }
 button:hover:enabled { background:#e6f5e9 }
 #clear { padding:5px 0; border:none; text-decoration:underline; font-size:13px }
-#count,summary,#status { color:var(--teal) }
+#count,summary,[role=status] { color:var(--teal) }
 progress { display:block; width:100%; height:10px; margin:18px 0 24px; accent-color:var(--teal) }
 #groups section+section { border-top:1px solid var(--line); margin-top:14px; padding-top:20px }
 #groups section>label { display:flex; gap:12px; padding:7px 0; font-size:15px }
 #groups details { margin:8px 0; font-size:14px }
+#work-review { border-top:1px solid var(--line); margin-top:18px; padding-top:18px }
+#work-empty { margin:14px 0 }
+#work-status:not(:empty) { margin-top:6px }
 .follow-up { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); column-gap:12px }
 .follow-up label { min-width:0; margin-top:10px }
 .follow-up label:last-child { grid-column:1/-1 }
