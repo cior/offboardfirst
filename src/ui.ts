@@ -425,6 +425,7 @@ export function buildUi() {
 <option value="all">All open sections</option>
 <option value="due">Due by meeting date</option>
 <option value="gaps">Missing owner or date</option>
+<option value="shared">Dates shared across drafts</option>
 </select></label>
 <button id="agenda-open">Choose drafts…</button>
 <input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>

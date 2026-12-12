@@ -239,16 +239,29 @@ export function createKit() {
     return statusRows(draft.preset, checkedItems(draft), draft.sections);
   }
   function agenda(groups: ReturnType<typeof draftRows>[], today: string, focus = 'all') {
-    if (focus !== 'all' && focus !== 'due' && focus !== 'gaps') {
-      throw new Error('Choose all, due or gaps for --focus.');
-    }
     // Assign draft numbers and calendar IDs before filtering so they survive view changes.
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
       .sort(byDeadline).map((row,index) => ({...row,index}));
-    const rows = focus === 'due' ? all.filter(row => row.date && row.date <= today) :
-      focus === 'gaps' ? all.filter(row => row.needsOwner || !row.date) : all;
-    const label = focus === 'due' ? ' · Overdue or due today' :
-      focus === 'gaps' ? ' · Missing owner or date' : '';
+    let rows = all, label = '';
+    if (focus === 'due') {
+      label = ' · Overdue or due today';
+      rows = all.filter(row => row.date && row.date <= today);
+    } else if (focus === 'gaps') {
+      label = ' · Missing owner or date';
+      rows = all.filter(row => row.needsOwner || !row.date);
+    } else if (focus === 'shared') {
+      label = ' · Dates shared across drafts';
+      const draftsByDate = new Map<string, Set<number>>();
+      for (const {date,draft} of all) {
+        if (!date) continue;
+        const drafts = draftsByDate.get(date) ?? new Set<number>();
+        drafts.add(draft);
+        draftsByDate.set(date,drafts);
+      }
+      rows = all.filter(row => (draftsByDate.get(row.date)?.size ?? 0) >= 2);
+    } else if (focus !== 'all') {
+      throw new Error('Choose all, due, gaps or shared for --focus.');
+    }
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;
     const undated = rows.filter(row => !row.date).length;

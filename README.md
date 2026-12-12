@@ -142,12 +142,20 @@ Under **Include in agenda and calendar**, choose which open sections to discuss.
 | All open sections | `--focus all` (default) | Every open section |
 | Due by meeting date | `--focus due` | Overdue or due on the meeting date |
 | Missing owner or date | `--focus gaps` | Missing either field or both, including future deadlines without owners |
+| Dates shared across drafts | `--focus shared` | All open sections due on a day when at least two drafts have work due |
 
 For example, in the agenda above, the deadline view shows the first two sections. The missing owner or date view shows the first and last sections.
 
 ```sh
 node dist/cli.js agenda --draft site.json --draft app.json --focus due --as-of 2028-02-29
 node dist/cli.js agenda --draft site.json --draft app.json --focus gaps
+```
+
+To spot busy handoff days, choose **Dates shared across drafts**. If two website sections and one app section are due Friday, all three appear. If the app section closes, Friday drops out. The filter checks all dates, including past and future deadlines. Choose one file per project because two snapshots of the same project count as two drafts.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --focus shared
+node dist/cli.js calendar --draft site.json --draft app.json --focus shared --out shared-dates.ics
 ```
 
 ### Capture changes during a meeting

@@ -1394,6 +1394,47 @@ test('agenda filters update copy and calendar together without renumbering match
   assert.equal(preview.textContent,'');
 });
 
+test('shared dates require open work in distinct drafts and retain every matching calendar event', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor);
+  const focus = get('#agenda-focus'), calendar = get('#agenda-calendar');
+  const preview = get('#agenda-preview');
+  get('#agenda-date').value = '2028-02-29';
+  enter('due','2028-03-01');
+  enter('due','2028-03-01',1);
+  enter('owner','Private team',1);
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const second = JSON.parse(first);
+  second.sections[0].items.forEach(item => item.checked = true);
+  second.sections[1].due = '2028-02-28';
+  await choose(first,JSON.stringify(second));
+  focus.value = 'shared';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.match(preview.textContent,/Showing 0 of 7 open sections .*\nNo matching open sections$/);
+  assert.equal(calendar.disabled,true);
+
+  // A follow-up reopens the matching section, even with all its checks confirmed.
+  second.sections[0].action = 'Private note';
+  await choose(first,JSON.stringify(second));
+  assert.match(preview.textContent,/Showing 3 of 8 open sections .*0 undated/);
+  assert.deepEqual(preview.textContent.match(/^- Draft \d/gm),['- Draft 1','- Draft 1','- Draft 2']);
+  assert.doesNotMatch(preview.textContent,/private|2028-02-28/i);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  const shared = await files[1].text;
+  assert.deepEqual(shared.match(/^DTSTART.+$/gm),Array(3).fill('DTSTART;VALUE=DATE:20280301'));
+  assert.doesNotMatch(shared,/private/i);
+  focus.value = 'all';
+  focus.dispatchEvent(new w.Event('change'));
+  calendar.click();
+  const allIds = (await files[2].text).match(/^UID:.+$/gm);
+  assert.deepEqual(shared.match(/^UID:.+$/gm),allIds.slice(1));
+});
+
 test('invalid agenda files never leave a partial or previous report available to copy or download', async t => {
   const editor = page(t);
   const {get,w} = editor;

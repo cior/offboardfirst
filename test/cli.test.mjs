@@ -168,6 +168,11 @@ test('agenda merges open sections by date and keeps input order for ties without
     '3 drafts · Showing 4 of 5 open sections · 1 overdue · 1 due today · 1 undated',
     rows[0],...rows.slice(2),'',
   ].join('\n'));
+  assert.equal(agenda(...args,'--focus','shared').stdout,[
+    'Handoff agenda · 2028-02-29 · Dates shared across drafts',
+    '3 drafts · Showing 2 of 5 open sections · 0 overdue · 2 due today · 0 undated',
+    rows[1],rows[2],'',
+  ].join('\n'));
   const none = run('agenda',...args,'--focus','due','--as-of','2028-02-27');
   assert.match(none.stdout,/Showing 0 of 5 open sections .*\nNo matching open sections\n$/);
   const out = join(dir,'agenda.txt');
@@ -236,6 +241,7 @@ test('calendar keeps matching deadlines distinct and omits undated, completed an
   for (const [focus,extra,expected] of [
     ['due',['--as-of','2028-02-28'],['Draft 2: Repository & asset transfer']],
     ['gaps',[],['Draft 2: Repository & asset transfer','Draft 2: DNS\\, hosting & billing ownership']],
+    ['shared',[],['Draft 1: DNS\\, hosting & billing ownership','Draft 2: DNS\\, hosting & billing ownership']],
   ]) {
     const output = join(dir,focus + '.ics');
     const filtered = run('calendar','--draft',a,'--draft',b,'--focus',focus,...extra,'--out',output);

@@ -7,8 +7,8 @@ const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst agenda --draft FILE [--draft FILE ...] [--focus all|due|gaps] [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst calendar --draft FILE [--draft FILE ...] [--focus all|due|gaps] --out deadlines.ics
+  offboardfirst agenda --draft FILE [--draft FILE ...] [--focus all|due|gaps|shared] [--as-of YYYY-MM-DD] [--out FILE]
+  offboardfirst calendar --draft FILE [--draft FILE ...] [--focus all|due|gaps|shared] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
@@ -24,6 +24,7 @@ Calendar saves dated open sections as all-day events numbered by draft.
 For both commands, --focus due includes overdue work and work due today.
 Use --as-of YYYY-MM-DD to set that cutoff. Calendar accepts it only with --focus due.
 Use --focus gaps for sections missing an owner or date. Calendars omit undated work.
+Use --focus shared for dates with open work due in at least two drafts.
 Compare shows changes between two drafts of the same project type.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
 Handout saves a printable HTML checklist without the cover message.
