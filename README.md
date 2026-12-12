@@ -201,9 +201,23 @@ Choose **Review and copy open work** below the checklist to prepare a plain-text
 
 To send a team just its tasks, enter the same **Owner** under **Add follow-up** in each of its sections. Under **Include sections by owner**, choose that team and review the preview. Names are case-sensitive and ignore spaces at either end. Each match includes the entire section's open work, including any notes. Choose **Unassigned sections** to find work that still needs an owner or **All sections** to see everything again.
 
-If you rename or remove the last entry for the selected owner, choose a new filter before copying. The filter only changes the open work preview and copy. The Markdown, handout and calendar exports still cover the whole project.
+If you rename or remove the last entry for the selected owner, choose a new filter before copying. The filter only changes the open work preview and copy. The full client handoff, printable handout and calendar still cover the whole project.
 
 For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
+
+### Paste a checklist into a ticket
+
+Under **Review and copy open work**, choose the team, set **Copy format** to **Markdown task list** and review the preview. Choose **Copy open work** and paste into a ticket that supports Markdown checkboxes. Each unchecked task gets a checkbox. The **Open items** field adds one more checkbox for that section, even when all its standard tasks are complete.
+
+```md
+### Repository & asset transfer
+
+**Owner:** Design team · **Due:** 2028-02-29
+
+- [ ] Follow-up: Send final logo
+```
+
+Owners and notes are included, so check who can see the ticket. The ticket and the offline page don't sync. Choose **Plain text** to switch back.
 
 ## Put due dates on your calendar
 

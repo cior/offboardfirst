@@ -19,6 +19,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const workStatus = byId('work-status');
   const work = byId('work');
   const workOwner = byId('work-owner') as HTMLSelectElement;
+  const workFormat = byId('work-format') as HTMLSelectElement;
   const namedOwners = byId('named-owners');
   const workEmpty = byId('work-empty');
   const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
@@ -77,6 +78,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       activePreset = key;
       handoffId = '';
       workOwner.value = 'all';
+      workFormat.value = 'text';
       overview.open = false;
       links.replaceChildren();
       panel.replaceChildren();
@@ -139,7 +141,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     updateOwners([...new Set(followUps.map(item => item.owner).filter(Boolean))]);
     const allOwners = workOwner.value === 'all';
     const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
-    const openWork = workOwner.value ? kit.openWork(key, checked, followUps, owner) : '';
+    const format = workFormat.value === 'markdown' ? 'markdown' : 'text';
+    const openWork = workOwner.value ? kit.openWork(key, checked, followUps, owner, format) : '';
     work.textContent = openWork;
     work.hidden = !openWork;
     copyWork.disabled = !openWork;
@@ -388,7 +391,11 @@ export function buildUi() {
 <option value="owner:">Unassigned sections</option>
 <optgroup id="named-owners" label="Section owners"></optgroup>
 </select></label>
-<small>Set an owner under Add follow-up. Review the tasks, notes and dates below before copying. Markdown and calendar exports still cover the whole project.</small>
+<label>Copy format<select id="work-format" autocomplete="off">
+<option value="text">Plain text</option>
+<option value="markdown">Markdown task list</option>
+</select></label>
+<small>Review owners, notes and dates before copying. The client handoff and calendar still cover the whole project.</small>
 <pre id="work"></pre>
 <p id="work-empty" role="status" hidden></p>
 <button data-copy="work" disabled>Copy open work</button>

@@ -94,12 +94,24 @@ export function createKit() {
     return groups;
   }
   function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
-                    selectedOwner?: string) {
+                    selectedOwner?: string, format: 'text' | 'markdown' = 'text') {
     const groups = openSections(key, checked, followUps);
     // An empty owner means unassigned. Only an omitted filter includes every section.
     const visible = selectedOwner === undefined ? groups :
       groups.filter(({index}) => (followUps[index]?.owner ?? '').trim() === selectedOwner);
+    // Keep pasted names and notes from becoming literal @mentions or #references.
+    const ticketText = (value: string) => markdown(value).replace(/[@#]/g, char => char === '@' ? '&#64;' : '&#35;');
     return visible.map(({title, remaining, action, owner, due}) => {
+      if (format === 'markdown') {
+        const lines = [`### ${title}`, ''];
+        const details = [];
+        if (owner) details.push(`**Owner:** ${ticketText(owner)}`);
+        if (due) details.push(`**Due:** ${due}`);
+        if (details.length) lines.push(details.join(' · '), '');
+        lines.push(...remaining.map(item => `- [ ] ${item}`));
+        if (action) lines.push(`- [ ] Follow-up: ${ticketText(action)}`);
+        return lines.join('\n');
+      }
       const lines = [title, ...remaining.map(item => `- ${item}`)];
       if (action) lines.push(`- ${action}`);
       if (owner) lines.push(`Owner: ${owner}`);

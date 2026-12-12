@@ -177,6 +177,59 @@ test('open work copies only unchecked tasks and their section follow-ups', async
   assert.equal(get('#work-status').textContent,'Open work copied.');
   assert.equal(get('#status').textContent,'');
 });
+test('Markdown task lists copy only the selected team’s unfinished work and escape follow-ups', t => {
+  const {get,enter,fill,filterWork,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  fill();
+  enter('owner',' @Studio & *art* ');
+  enter('due','2028-02-29');
+  enter('action','Send <logo> [v2](draft) for #42');
+  enter('owner','Finance',1);
+  enter('action','Review billing',1);
+  enter('owner','@Studio & *art*',3);
+  const boxes = w.document.querySelectorAll('#groups input[type=checkbox]');
+  for (const index of [0,1,2,9,10]) boxes[index].click();
+  filterWork('Owner · @Studio & *art*');
+  const plain = get('#work').textContent;
+  const bundle = get('#markdown').textContent;
+  const format = get('#work-format');
+  format.value = 'markdown';
+  format.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const expected = [
+    '### Repository & asset transfer', '',
+    '**Owner:** &#64;Studio &amp; \\*art\\* · **Due:** 2028-02-29', '',
+    '- [ ] Follow-up: Send &lt;logo&gt; \\[v2\\](draft) for &#35;42', '',
+    '### Post-launch support & warranty', '',
+    '**Owner:** &#64;Studio &amp; \\*art\\*', '',
+    '- [ ] Ask for receipt of the handoff and document unresolved items with owners and dates.',
+  ].join('\n');
+  assert.equal(get('#work').textContent,expected);
+  get('[data-copy="work"]').click();
+  assert.deepEqual(copied,[expected]);
+  assert.equal(get('#markdown').textContent,bundle);
+  format.value = 'text';
+  format.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(get('#work').textContent,plain);
+  assert.match(plain,/Send <logo> \[v2\]\(draft\) for #42/);
+});
+test('unassigned Markdown tasks support manual copying and disappear when assigned', t => {
+  const {get,enter,filterWork,w} = page(t);
+  for (const index of [0,1,2]) enter('owner','Assigned',index);
+  filterWork('Unassigned sections');
+  get('#work-format').value = 'markdown';
+  get('#work-format').dispatchEvent(new w.Event('input',{bubbles:true}));
+  const copy = get('[data-copy="work"]');
+  copy.click();
+  const selection = w.getSelection().toString();
+  assert.equal(selection,get('#work').textContent);
+  assert.match(selection,/^### Post-launch support & warranty\n\n- \[ \] List outstanding/);
+  assert.equal(selection.match(/^- \[ \] /gm).length,3);
+  assert.doesNotMatch(selection,/Assigned|Owner|Due/);
+  enter('owner','Assigned',3);
+  assert.equal(copy.disabled,true);
+  assert.equal(get('#work').textContent,'');
+});
 test('status uses the local day, puts missing dates last and excludes free text', () => {
   const kit = createKit();
   const checked = new Set(['0-0','0-1','0-2','1-0']);
@@ -430,12 +483,14 @@ test('switching types and resetting discard all follow-up fields and owner filte
     enter('owner','Project lead');
     enter('due','2027-02-01');
     enter('action','Verify renewal');
+    get('#work-format').value = 'markdown';
     filterWork('Owner · Project lead');
     assert.match(get('#markdown').textContent,/Verify renewal/);
     assert.match(get('#work').textContent,/Verify renewal/);
     reset();
     assert.equal(get('#named-owners').children.length,0);
     assert.equal(get('#work-owner').selectedOptions[0].text,'All sections');
+    assert.equal(get('#work-format').value,'text');
     assert.doesNotMatch(get('#work').textContent,/Project lead|2027-02-01|Verify renewal/);
     assert.match(get('#work').textContent,get('[name=preset]').value === 'webapp' ? /deployment runbook/ : /licensed media/);
     fill();
