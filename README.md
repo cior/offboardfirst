@@ -31,6 +31,10 @@ The page uses no remote assets, analytics, cookies or browser storage. It does n
 
 Choose **Review and copy open work** below the checklist to prepare a plain-text update for a ticket or email. You can do this before entering client and agency names. Review the list, then choose **Copy open work**. It includes unchecked tasks and open items by section, along with any owners and dates you entered. It omits the project details form and client message.
 
+To send a team just its tasks, enter the same **Owner** under **Add follow-up** in each of its sections. Under **Include sections by owner**, choose that team and review the preview. Names are case-sensitive and ignore spaces at either end. Each match includes the entire section's open work, including any notes. Choose **Unassigned sections** to find work that still needs an owner or **All sections** to see everything again.
+
+If you rename or remove the last entry for the selected owner, choose a new filter before copying. The filter only changes the open work preview and copy. The Markdown and calendar exports still cover the whole project.
+
 For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
 
 ## Put due dates on your calendar

@@ -85,8 +85,13 @@ export function createKit() {
     }
     return groups;
   }
-  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
-    return openSections(key, checked, followUps).map(({title, remaining, owner, due}) => {
+  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
+                    selectedOwner?: string) {
+    const groups = openSections(key, checked, followUps);
+    // An empty owner means unassigned. Only an omitted filter includes every section.
+    const visible = selectedOwner === undefined ? groups :
+      groups.filter(({index}) => (followUps[index]?.owner ?? '').trim() === selectedOwner);
+    return visible.map(({title, remaining, owner, due}) => {
       const lines = [title, ...remaining.map(item => `- ${item}`)];
       if (owner) lines.push(`Owner: ${owner}`);
       if (due) lines.push(`Due: ${due}`);

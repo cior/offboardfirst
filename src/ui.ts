@@ -11,6 +11,9 @@ function mount(kit: ReturnType<typeof createKit>) {
   const status = byId('status');
   const workStatus = byId('work-status');
   const work = byId('work');
+  const workOwner = byId('work-owner') as HTMLSelectElement;
+  const namedOwners = byId('named-owners');
+  const workEmpty = byId('work-empty');
   const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
   const downloadDates = byId('download-dates') as HTMLButtonElement;
   const dateStatus = byId('date-status');
@@ -18,6 +21,16 @@ function mount(kit: ReturnType<typeof createKit>) {
   let activePreset = '';
   let handoffId = '';
   let revision = 0;
+
+  function updateOwners(owners: string[]) {
+    const options = [...namedOwners.querySelectorAll('option')];
+    if (owners.length === options.length && owners.every((name,i) => options[i]?.value === 'owner:' + name)) return;
+    const selected = workOwner.value;
+    namedOwners.replaceChildren(...owners.map(name => new Option('Owner · ' + name, 'owner:' + name)));
+    // A rename or removal must never silently widen the next copy to all owners.
+    workOwner.value = selected;
+    if (workOwner.selectedIndex === -1) workOwner.value = '';
+  }
 
   function refresh() {
     revision++;
@@ -28,6 +41,7 @@ function mount(kit: ReturnType<typeof createKit>) {
     if (activePreset !== key) {
       activePreset = key;
       handoffId = '';
+      workOwner.value = 'all';
       panel.replaceChildren();
       kit.sections(key).forEach((group,i) => {
         const section = document.createElement('section');
@@ -60,12 +74,18 @@ function mount(kit: ReturnType<typeof createKit>) {
       return {owner, due, action};
     });
     byId('count').textContent = `${checked.size} of ${boxes.length} confirmed`;
-    const openWork = kit.openWork(key, checked, followUps);
+    updateOwners([...new Set(followUps.map(item => item.owner).filter(Boolean))]);
+    const allOwners = workOwner.value === 'all';
+    const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
+    const openWork = workOwner.value ? kit.openWork(key, checked, followUps, owner) : '';
     work.textContent = openWork;
     work.hidden = !openWork;
     copyWork.disabled = !openWork;
-    byId('work-empty').hidden = Boolean(openWork);
-    byId('work-summary').textContent = openWork ? 'Review and copy open work' : 'No open work';
+    workEmpty.hidden = Boolean(openWork);
+    workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying.' :
+      allOwners ? 'All checks are confirmed and no open items remain.' : 'No open work for this selection.';
+    byId('work-summary').textContent = !allOwners ? 'Review and copy open work (filtered)' :
+      openWork ? 'Review and copy open work' : 'No open work';
     const events = kit.deadlines(key, checked, followUps);
     byId('date-summary').textContent = `Export due dates (${events.length})`;
     byId('dates').textContent = events.map(event => `${event.due}  ${event.summary}`).join('\n');
@@ -198,9 +218,15 @@ export function buildUi() {
 <div id="groups"></div>
 <details id="work-review">
 <summary id="work-summary">Review and copy open work</summary>
-<small>Review unchecked tasks, open items, owners and dates before sharing. Clear resolved items in each follow-up.</small>
+<label>Include sections by owner<select id="work-owner" autocomplete="off">
+<option value="" disabled hidden>Choose who to include</option>
+<option value="all" selected>All sections</option>
+<option value="owner:">Unassigned sections</option>
+<optgroup id="named-owners" label="Section owners"></optgroup>
+</select></label>
+<small>Set an owner under Add follow-up. Review the tasks, notes and dates below before copying. Markdown and calendar exports still cover the whole project.</small>
 <pre id="work"></pre>
-<p id="work-empty" hidden>All checks are confirmed and no open items remain.</p>
+<p id="work-empty" role="status" hidden></p>
 <button data-copy="work" disabled>Copy open work</button>
 <div role="status" id="work-status"></div>
 </details>

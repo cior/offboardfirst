@@ -17,7 +17,7 @@ h1 { font:normal clamp(36px,6vw,64px)/1.1 Georgia,serif; letter-spacing:-.045em;
 form,article,#outputs { background:var(--paper); padding:clamp(18px,3vw,30px); border:1px solid var(--line); border-radius:16px }
 h2 { letter-spacing:-.6px; font-size:22px }
 h3 { font-size:17px; line-height:1.4; white-space:pre-wrap; margin:0 0 12px }
-form label,.follow-up label { display:block; margin-top:18px; font-weight:600; font-size:14px }
+form label,.follow-up label,#work-review label { display:block; margin-top:18px; font-weight:600; font-size:14px }
 input,select,button,textarea { font:inherit; color:inherit }
 form input,.follow-up input,select,textarea { display:block; width:100%; min-width:0; border:1px solid #b6c4bd; background:white; padding:11px; border-radius:7px; font-weight:400; font-size:16px; margin-top:6px }
 small { display:block; color:var(--sub); margin-top:8px }

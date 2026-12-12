@@ -10,17 +10,24 @@ function page(t) {
   const w = dom.window;
   t.after(() => w.close());
   const get = selector => w.document.querySelector(selector);
-  const enter = (field,value) => {
-    const input = get(`[name="${field}"]`);
+  const enter = (field,value,section = 0) => {
+    const input = w.document.querySelectorAll(`[name="${field}"]`)[section];
     input.value = value;
     input.dispatchEvent(new w.Event('input',{bubbles:true}));
   };
+  function filterWork(label) {
+    const select = get('#work-owner');
+    const option = [...select.options].find(item => item.text === label);
+    assert.ok(option,`Missing filter: ${label}`);
+    select.value = option.value;
+    select.dispatchEvent(new w.Event('change',{bubbles:true}));
+  }
   function fill() {
     enter('client','Acme Bakery');
     enter('agency','Northwind Studio');
     enter('project','Site refresh');
   }
-  return {get,enter,fill,w,html};
+  return {get,enter,filterWork,fill,w,html};
 }
 test('page runs offline with an empty initial form and no saved input', t => {
   const {get,fill,w,html} = page(t);
@@ -110,6 +117,71 @@ test('open work copies only unchecked tasks and their section follow-ups', async
   assert.equal(get('#work-status').textContent,'Open work copied.');
   assert.equal(get('#status').textContent,'');
 });
+test('owner filter copies matching sections and leaves the full handoff and dates intact', async t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','  Studio  ');
+  enter('due','2028-01-10');
+  enter('action','Send logo');
+  enter('owner','studio',1);
+  enter('due','2028-02-01',1);
+  enter('action','Review invoice',1);
+  enter('owner','Studio',3);
+  enter('action','Confirm support',3);
+  for (const box of w.document.querySelectorAll('#groups section:first-child input[type=checkbox]')) box.click();
+  const full = get('#work').textContent;
+  const markdown = get('#markdown').textContent;
+  const dates = get('#dates').textContent;
+  get('#work-summary').click();
+  assert.equal(get('#named-owners').children.length,2);
+  filterWork('Owner · Studio');
+  get('[data-copy="work"]').click();
+  assert.equal(copied[0],get('#work').textContent);
+  assert.equal(copied[0],full.split('\n\n').filter(section => section.includes('Owner: Studio')).join('\n\n'));
+  assert.match(copied[0],/Send logo[\s\S]*2028-01-10[\s\S]*Confirm support/);
+  assert.doesNotMatch(copied[0],/licensed media|Review invoice|2028-02-01|Agency access|Acme Bakery/);
+  assert.equal(get('#markdown').textContent,markdown);
+  assert.equal(get('#dates').textContent,dates);
+  get('#download-dates').click();
+  assert.match(await files[0].text,/20280110[\s\S]*20280201/);
+  filterWork('Unassigned sections');
+  get('[data-copy="work"]').click();
+  assert.equal(copied[1],full.split('\n\n')[2]);
+  filterWork('All sections');
+  assert.equal(get('#work').textContent,full);
+});
+test('a missing owner cannot expose another section through copy or manual selection', t => {
+  const {get,enter,filterWork,w} = page(t);
+  get('#work-summary').click();
+  const copy = get('[data-copy="work"]');
+  enter('owner','All sections');
+  enter('owner','<design>',1);
+  filterWork('Owner · All sections');
+  enter('owner','<design>',2);
+  copy.click();
+  assert.equal(w.getSelection().toString(),get('#work').textContent);
+  assert.doesNotMatch(w.getSelection().toString(),/DNS|Agency access|Post-launch/);
+  for (const box of w.document.querySelectorAll('#groups section:first-child input[type=checkbox]')) box.click();
+  assert.equal(copy.disabled,true);
+  assert.match(get('#work-empty').textContent,/No open work for this selection/);
+  enter('action','Finish artwork');
+  assert.equal(copy.disabled,false);
+  enter('owner','New team');
+  assert.equal(copy.disabled,true);
+  assert.equal(get('#work').textContent,'');
+  assert.match(get('#work-empty').textContent,/Choose who to include/);
+  assert.equal(get('#named-owners design'),null);
+  filterWork('Owner · <design>');
+  assert.match(get('#work').textContent,/DNS[\s\S]*Agency access/);
+  enter('owner','',1);
+  assert.doesNotMatch(get('#work').textContent,/DNS/);
+  enter('owner','',2);
+  assert.equal(copy.disabled,true);
+  assert.equal(get('#work').textContent,'');
+});
 test('open items survive completed checks until cleared, with manual copy fallback', t => {
   const {get,enter,w} = page(t);
   get('#work-summary').click();
@@ -134,16 +206,19 @@ test('open items survive completed checks until cleared, with manual copy fallba
   assert.equal(get('#work-empty').hidden,true);
   assert.match(get('#work').textContent,/licensed media/);
 });
-test('switching types and resetting discard all follow-up fields', t => {
-  const {get,enter,fill,w} = page(t);
+test('switching types and resetting discard all follow-up fields and owner filters', t => {
+  const {get,enter,filterWork,fill,w} = page(t);
   fill();
   for (const reset of [() => enter('preset','webapp'), () => get('#clear').click()]) {
     enter('owner','Project lead');
     enter('due','2027-02-01');
     enter('action','Verify renewal');
+    filterWork('Owner · Project lead');
     assert.match(get('#markdown').textContent,/Verify renewal/);
     assert.match(get('#work').textContent,/Verify renewal/);
     reset();
+    assert.equal(get('#named-owners').children.length,0);
+    assert.equal(get('#work-owner').selectedOptions[0].text,'All sections');
     assert.doesNotMatch(get('#work').textContent,/Project lead|2027-02-01|Verify renewal/);
     assert.match(get('#work').textContent,get('[name=preset]').value === 'webapp' ? /deployment runbook/ : /licensed media/);
     fill();
