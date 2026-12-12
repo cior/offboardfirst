@@ -9,6 +9,9 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const picker = byId('draft-file') as HTMLInputElement;
   const status = byId('draft-status');
   const review = byId('draft-review');
+  const impact = byId('draft-impact');
+  const changes = byId('draft-changes') as HTMLDetailsElement;
+  const list = byId('draft-list');
   const replace = byId('draft-replace') as HTMLButtonElement;
   const limit = 1024 * 1024;
   const fields = ['client','agency','project','warranty','contact'] as const;
@@ -55,6 +58,67 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     return draft;
   }
 
+  function compareDraft(draft: Draft) {
+    const current = snapshot();
+    const sameType = current.preset === draft.preset;
+    const warnings = [];
+    let reopened = 0, cleared = 0;
+    function group(title: string, rows: string[]) {
+      if (!rows.length) return;
+      const heading = document.createElement('p');
+      heading.textContent = title;
+      const items = document.createElement('ul');
+      for (const row of rows) {
+        const item = document.createElement('li');
+        item.textContent = row;
+        items.append(item);
+      }
+      list.append(heading,items);
+    }
+    // Describe edits without repeating names, contact details or open item text.
+    function describe(rows: string[], label: string, before: string, after: string) {
+      if (before === after) return;
+      const hadValue = Boolean(before.trim());
+      const hasValue = Boolean(after.trim());
+      const change = hadValue === hasValue ? 'Change' : hasValue ? 'Add' : 'Clear';
+      if (change === 'Clear') cleared++;
+      rows.push(`${change} ${label}`);
+    }
+    const labels = {
+      client:'client', agency:'agency', project:'project name',
+      warranty:'support or warranty', contact:'support contact',
+    };
+    const details: string[] = [];
+    for (const name of fields) describe(details,labels[name],current.details[name]!,draft.details[name]!);
+    group('Project details',details);
+    if (!sameType) {
+      // A checkbox at the same position can represent a different task.
+      warnings.push(`${kit.presets[current.preset].title} → ${kit.presets[draft.preset].title}. ` +
+        'This replaces the entire checklist. Checks are not compared across types.');
+    }
+    draft.sections.forEach((section,i) => {
+      const before = current.sections[i]!;
+      const rows: string[] = [];
+      if (sameType) section.items.forEach(({text,checked},j) => {
+        if (checked === before.items[j]!.checked) return;
+        if (!checked) reopened++;
+        rows.push(`${checked ? 'Confirm' : 'Reopen'} · ${text}`);
+      });
+      describe(rows,'owner',before.owner,section.owner);
+      describe(rows,'open items',before.action,section.action);
+      const due = followUp(panel.children[i]!,'due').validity.valid ? before.due : 'Invalid date';
+      if (due !== section.due) {
+        if (!section.due) cleared++;
+        rows.push(`Due date · ${due || 'None'} → ${section.due || 'None'}`);
+      }
+      group(section.title,rows);
+    });
+    if (reopened) warnings.push(`${reopened} check${reopened === 1 ? '' : 's'} would reopen.`);
+    if (cleared) warnings.push(`${cleared} field${cleared === 1 ? '' : 's'} would be cleared.`);
+    changes.hidden = !list.childElementCount;
+    impact.textContent = warnings.join(' ') || (changes.hidden ? 'This draft matches your current work.' : '');
+  }
+
   let pending: Draft | undefined;
   let generation = 0;
   function clearReview(message = '') {
@@ -63,6 +127,9 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     review.hidden = true;
     replace.disabled = true;
     byId('draft-summary').textContent = '';
+    impact.textContent = '';
+    changes.open = false;
+    list.replaceChildren();
     status.textContent = message;
   }
   // An edit or reset also invalidates a read still in flight.
@@ -116,6 +183,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
           client?.trim() || 'Unnamed client', project?.trim() || 'Untitled project',
           kit.presets[draft.preset].title, `${count} of ${items.length} confirmed`,
         ].join(' · ');
+        compareDraft(draft);
         pending = draft;
         review.hidden = false;
         replace.disabled = false;

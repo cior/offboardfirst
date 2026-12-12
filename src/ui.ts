@@ -274,6 +274,11 @@ export function buildUi() {
 <div id="draft-status" role="status"></div>
 <div id="draft-review" hidden>
 <p id="draft-summary"></p>
+<p id="draft-impact" aria-live="polite"></p>
+<details id="draft-changes">
+<summary>Review changes</summary>
+<div id="draft-list"></div>
+</details>
 <small>Replacing clears current details, checks and follow-ups. Save them first if you need a copy.</small>
 <div class="actions"><button id="draft-replace" disabled>Replace current work</button>
 <button id="draft-cancel">Cancel</button></div>

@@ -563,10 +563,14 @@ test('a saved draft resumes all sections in a fresh page after explicit replacem
   await openDraft(next,await files[0].text);
   assert.equal(next.get('#draft-summary').textContent,'<b>Sample</b> · Site refresh · Web app · 2 of 12 confirmed');
   assert.equal(next.get('#draft-summary b'),null);
+  assert.match(next.get('#draft-impact').textContent,/Website → Web app.*Checks are not compared/);
+  assert.doesNotMatch(next.get('#draft-list').textContent,/Confirm ·|Reopen ·|Sample|Operations|logo/);
+  assert.match(next.get('#draft-list').textContent,/Change client.*Add support contact.*Change owner.*Add open items.*None → 2028-02-29/);
   assert.equal(next.get('[name=client]').value,'Other client');
   assert.equal(next.get('#progress').value,0);
   next.get('#draft-replace').click();
   assert.equal(next.get('#draft-review').hidden,true);
+  assert.equal(next.get('#draft-list').textContent,'');
   assert.equal(next.get('#work-owner').value,'all');
   assert.equal(next.get('#progress').value,2);
   assert.equal(next.get('#preview').value,get('#preview').value);
@@ -575,6 +579,73 @@ test('a saved draft resumes all sections in a fresh page after explicit replacem
   assert.match(next.get('#work').textContent,/Review notes & <logo>/);
   assert.equal(next.get('#work logo'),null);
   assert.equal(next.w.localStorage.length + next.w.sessionStorage.length,0);
+});
+
+test('draft review catches swapped checks and lost follow-ups even when counts match and owners are filtered', async t => {
+  const p = page(t);
+  const {get,enter,fill,filterWork,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('owner','Operations',1);
+  enter('due','2028-02-29',1);
+  enter('action','   ',1);
+  get('[value="0-0"]').click();
+  get('#draft-save').click();
+  const text = await files[0].text;
+  await openDraft(p,text);
+  assert.match(get('#draft-impact').textContent,/matches your current work/);
+  assert.equal(get('#draft-changes').hidden,true);
+  get('[value="0-0"]').click();
+  get('[value="1-2"]').click();
+  enter('contact','Support desk');
+  enter('owner','Billing',1);
+  enter('due','2028-03-01',1);
+  enter('action','Send <invoice>',1);
+  enter('due','2028-04-01',3);
+  filterWork('Owner · Design');
+  const before = get('#markdown').textContent;
+  await openDraft(p,text);
+  assert.equal(get('#progress').value,1);
+  assert.match(get('#draft-summary').textContent,/1 of 12 confirmed/);
+  assert.equal(get('#draft-impact').textContent,'1 check would reopen. 3 fields would be cleared.');
+  assert.equal(get('#draft-changes').hidden,false);
+  get('#draft-changes summary').click();
+  const rows = [...w.document.querySelectorAll('#draft-list li')].map(item => item.textContent);
+  const groups = createKit().sections('website');
+  assert.deepEqual(rows,[
+    'Clear support contact',
+    'Confirm · ' + groups[0].items[0],
+    'Reopen · ' + groups[1].items[2],
+    'Change owner','Clear open items',
+    'Due date · 2028-03-01 → 2028-02-29',
+    'Due date · 2028-04-01 → None',
+  ]);
+  assert.equal(get('#markdown').textContent,before);
+  assert.equal(get('#work-owner').value,'owner:Design');
+  get('#draft-cancel').click();
+  assert.equal(get('#draft-list').textContent,'');
+  assert.equal(get('#draft-impact').textContent,'');
+  assert.equal(get('#draft-changes').open,false);
+  assert.equal(get('#markdown').textContent,before);
+  assert.equal(files.length,1);
+});
+
+test('changing only the project type or losing an invalid date never reports an identical draft', async t => {
+  const p = page(t);
+  const {get,enter,w} = p;
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  const text = await files[0].text;
+  enter('preset','retainer');
+  await openDraft(p,text);
+  assert.match(get('#draft-impact').textContent,/Retainer → Website.*entire checklist/);
+  assert.equal(get('#draft-changes').hidden,true);
+  enter('preset','website');
+  enter('due','10000-01-01');
+  await openDraft(p,text);
+  assert.equal(get('#draft-impact').textContent,'1 field would be cleared.');
+  assert.match(get('#draft-list').textContent,/Invalid date → None/);
 });
 
 test('incomplete drafts can be cancelled and reopened over the same project type', async t => {
@@ -636,6 +707,8 @@ test('invalid or incompatible drafts discard the pending replacement and preserv
     await openDraft(p,invalid);
     assert.match(get('#draft-status').textContent,/Current work is unchanged/);
     assert.equal(get('#draft-review').hidden,true);
+    assert.equal(get('#draft-list').textContent,'');
+    assert.equal(get('#draft-impact').textContent,'');
     assert.equal(get('#draft-replace').disabled,true);
     assert.equal(get('#markdown').textContent,before);
     assert.equal(get('#progress').value,1);
@@ -652,6 +725,8 @@ test('new edits, resets and newer selections invalidate pending and in-flight dr
   enter('action','Keep this change');
   assert.equal(get('#draft-replace').disabled,true);
   assert.equal(get('#draft-summary').textContent,'');
+  assert.equal(get('#draft-impact').textContent,'');
+  assert.equal(get('#draft-list').textContent,'');
   for (const interrupt of [() => get('#clear').click(), () => enter('client','Edited'), () => openDraft(p,'bad')]) {
     const reading = openDraft(p,text);
     await interrupt();

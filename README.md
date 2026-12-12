@@ -31,7 +31,9 @@ The page uses no remote assets, analytics, cookies or browser storage. It does n
 
 Under **Project details**, expand **Save or open a draft** and choose **Save draft**. You can save before entering names. The downloaded `offboardfirst-draft.json` contains all project details, checked tasks and follow-ups in plain text, including sections hidden by an owner filter. Keep it private. Use **Review Markdown** to check the client handoff before sharing it.
 
-Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. Choose **Replace current work** to load the whole checklist or **Cancel** to keep working. Reopening a draft resets the owner filter to **All sections**. Editing the page while reviewing a draft cancels the replacement.
+Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. The preview flags checks that would reopen and fields that would be cleared. Expand **Review changes** to see which tasks would change, even if the confirmed count stays the same. The list shows old and new due dates and identifies changed fields without repeating names or notes.
+
+The comparison covers all sections, even when filtered. If the project type changes, the preview compares details and follow-ups only, because the tasks can differ. Choose **Replace current work** to load the whole checklist or **Cancel** to keep working. Reopening a draft resets the owner filter to **All sections**. Editing the page while reviewing a draft cancels the replacement.
 
 Drafts must fit within 1 MiB and match the checklist wording in the page. If the checklist changes, open the draft with the original offline page. Keep that HTML file alongside the draft.
 

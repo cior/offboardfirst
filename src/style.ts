@@ -18,6 +18,12 @@ form,article,#outputs,#draft { background:var(--paper); padding:clamp(18px,3vw,3
 #draft { margin-top:14px; overflow-wrap:anywhere }
 #draft .actions,#draft-status:not(:empty),#draft-summary { margin-top:12px }
 #draft-status { font-size:14px }
+#draft-impact,#draft-changes { font-size:14px; margin-top:10px }
+#draft-impact { font-weight:600 }
+#draft-list { padding:12px; background:#f3f5f0; border-radius:8px; margin-top:8px }
+#draft-list ul { margin:4px 0 0; padding-left:18px }
+#draft-list ul+p { margin-top:12px }
+#draft-list li+li { margin-top:5px }
 h2 { letter-spacing:-.6px; font-size:22px }
 h3 { font-size:17px; line-height:1.4; white-space:pre-wrap; margin:0 0 12px }
 form label,.follow-up label,#work-review label { display:block; margin-top:18px; font-weight:600; font-size:14px }
