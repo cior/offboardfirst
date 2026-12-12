@@ -86,16 +86,9 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   };
   form.addEventListener('reset', stopMeeting);
 
-  function sameProject(current: Draft, draft: Draft) {
-    return current.preset === draft.preset && ['client','project','agency'].every(name => {
-      const value = current.details[name]!.trim();
-      return (name === 'agency' || value !== '') && value === draft.details[name]!.trim();
-    });
-  }
-
   function offerChecks(current: Draft, draft: Draft, count: number) {
     if (!count) return;
-    if (!sameProject(current,draft)) {
+    if (!kit.sameProject(current,draft)) {
       match.hidden = false;
       match.textContent = 'To add checks separately, enter a client and project name in both drafts. Client, project and agency must match exactly, including case.';
       return;
@@ -242,7 +235,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     status.textContent = count ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
   };
   add.onclick = () => {
-    if (!pending || !sameProject(snapshot(),pending)) return;
+    if (!pending || !kit.sameProject(snapshot(),pending)) return;
     const selected = new Set(boxes(choices).filter(box => box.checked).map(box => box.value));
     if (!selected.size) return;
     for (const box of boxes(panel)) {

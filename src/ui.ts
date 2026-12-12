@@ -431,6 +431,7 @@ export function buildUi() {
 <input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>
 <button id="agenda-clear">Clear agenda</button>
 </div>
+<p id="agenda-warning" role="status"></p>
 <details id="agenda-key" hidden><summary>Show filenames (private)</summary><ul id="agenda-names"></ul></details>
 <pre id="agenda-preview" hidden></pre>
 <small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>

@@ -337,3 +337,51 @@ test('Markdown escapes supplied markup and keeps line breaks out of fields', () 
   assert.match(result.stdout,/&lt;b&gt;/);
   assert.doesNotMatch(result.stdout,/<b>|\n# test|\[link\]\(example\)/);
 });
+
+test('agenda and calendar warn by draft number without changing reports or dropping snapshots', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const args = ['--focus','shared'];
+  for (const [i,project] of ['Private','Other',' Private ','Other','Private'].entries()) {
+    const saved = draft('website');
+    saved.details.project = project;
+    saved.details.agency = '';
+    saved.sections[0].due = '2028-02-29';
+    saved.sections[0].items[0].checked = i > 1;
+    const path = join(dir,`private-${i}.json`);
+    writeFileSync(path,JSON.stringify(saved));
+    args.push('--draft',path);
+  }
+  const agenda = run('agenda',...args);
+  assert.equal(agenda.status,0,agenda.stderr);
+  assert.match(agenda.stderr,/Drafts 1, 3, and 5 may belong to the same project\. Drafts 2 and 4 /);
+  assert.doesNotMatch(agenda.stderr,/private|other|json/i);
+  assert.match(agenda.stdout,/5 drafts · Showing 5 of 20 open sections/);
+  assert.doesNotMatch(agenda.stdout,/same project|private|other/i);
+  const out = join(dir,'dates.ics');
+  const calendar = run('calendar',...args,'--out',out);
+  assert.equal(calendar.status,0,calendar.stderr);
+  assert.equal(calendar.stderr,agenda.stderr);
+  const ics = readFileSync(out,'utf8');
+  assert.equal(ics.match(/BEGIN:VEVENT/g).length,5);
+  assert.doesNotMatch(ics,/same project|private|other/i);
+  const invalid = run('agenda',...args,'--draft',join(dir,'missing.json'));
+  assert.equal(invalid.status,2);
+  assert.doesNotMatch(invalid.stderr,/same project/);
+  assert.equal(invalid.stdout,'');
+});
+
+test('agenda matching requires named projects and keeps distinct identities separate', () => {
+  const kit = createKit();
+  const input = kit.agendaInput();
+  for (const [client,project,agency] of [
+    ['','Site','Team'],[' ','Site','Team'],['A',' ','Team'],['A','','Team'],
+    ['A','Site','Team'],['A','site','Team'],['A','Site',''],['B','Site','Team'],
+    ['A|B','Site','Team'],['A','B|Site','Team'],
+  ]) {
+    const saved = draft('website');
+    Object.assign(saved.details,{client,project,agency});
+    input.add(saved);
+  }
+  assert.equal(input.warning(),'');
+});

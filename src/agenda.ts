@@ -13,7 +13,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const copy = byId('copy-agenda') as HTMLButtonElement;
   const calendar = byId('agenda-calendar') as HTMLButtonElement;
   const status = byId('agenda-status');
-  let groups: ReturnType<typeof kit.draftRows>[] = [];
+  const warning = byId('agenda-warning');
+  let groups: ReturnType<typeof kit.agendaInput>['groups'] = [];
   let events: ReturnType<typeof kit.agenda>['events'] = [];
   let calendarId = '';
   let generation = 0;
@@ -38,7 +39,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     picker.value = '';
     key.open = false;
     names.replaceChildren();
-    preview.textContent = status.textContent = '';
+    warning.textContent = preview.textContent = status.textContent = '';
     key.hidden = preview.hidden = copy.disabled = calendar.disabled = true;
   }
   function reset() {
@@ -62,7 +63,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     clear();
     if (!files.length) return;
     const ticket = generation;
-    const rows = [];
+    const input = kit.agendaInput();
     status.textContent = 'Reading drafts…';
     for (const [i,file] of files.entries()) {
       try {
@@ -70,7 +71,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
         const bytes = await file.arrayBuffer();
         if (ticket !== generation) return;
         const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-        rows.push(kit.draftRows(kit.parseDraft(text)));
+        input.add(kit.parseDraft(text));
       } catch {
         if (ticket === generation) {
           status.textContent = `Could not read Draft ${i + 1}. Choose matching Offboardfirst JSON files of 1 MiB or less each.`;
@@ -78,7 +79,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
         return;
       }
     }
-    groups = rows;
+    groups = input.groups;
+    warning.textContent = input.warning();
     files.forEach((file,i) => {
       const item = document.createElement('li');
       item.textContent = `Draft ${i + 1} · ${file.name}`;

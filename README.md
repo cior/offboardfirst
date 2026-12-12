@@ -131,7 +131,11 @@ Handoff agenda · 2028-02-29
 
 Draft numbers follow the order of the files on the command line. Here, **Draft 2** is `app.json` even though its deadline comes first. The agenda omits filenames, names, notes and task wording. It counts sections with unchecked tasks or open items. Ties follow input order, with undated work last.
 
-Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file. An invalid draft or the same file listed twice stops the entire report. Separate copies count separately, so choose only the latest snapshot of each project.
+Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file. An invalid draft or the same file listed twice stops the entire report. Separate copies count separately.
+
+If you select two snapshots of one project, the same deadline can appear twice. Look for a warning such as “Drafts 1 and 3 may belong to the same project.” Check **Show filenames (private)** and choose the files again with just the latest snapshot. The CLI sends the warning to standard error. It stays out of copied agendas and calendar files.
+
+The check uses the same matching rules as **Add confirmations only**. It requires a client and project name and compares the project type, client, project and agency. It runs before filtering. Matching names can also belong to distinct projects, so the tool keeps every draft you select.
 
 ### Focus the meeting on deadlines or missing assignments
 

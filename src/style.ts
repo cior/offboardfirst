@@ -61,6 +61,7 @@ input:checked+span { color:var(--sub); text-decoration:line-through }
 #agenda label { min-width:0; max-width:100% }
 #agenda-date { display:block; width:100%; margin-top:6px; padding:10px; border:1px solid #b6c4bd; border-radius:7px }
 #agenda-names { overflow-wrap:anywhere }
+#agenda-warning:not(:empty) { margin-top:14px; padding:12px; background:#fff3d6; color:#603c09; border-radius:8px }
 #agenda-status { margin-top:6px; font-size:14px }
 #hint { color:var(--sub); margin-top:10px }
 textarea { resize:vertical; min-height:250px; padding:18px; margin:16px 0; line-height:1.55 }

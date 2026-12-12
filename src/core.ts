@@ -235,10 +235,38 @@ export function createKit() {
     if (!rows.length) lines.push('No open work');
     return [...lines, ...rows.map(row => `- ${timing(row.date, today)} · ${row.text}`)].join('\n');
   }
-  function draftRows(draft: Draft) {
-    return statusRows(draft.preset, checkedItems(draft), draft.sections);
+  function projectKey({preset,details}: Draft) {
+    const client = details.client!.trim(), project = details.project!.trim();
+    if (!client || !project) return undefined;
+    return JSON.stringify([preset, client, project, details.agency!.trim()]);
   }
-  function agenda(groups: ReturnType<typeof draftRows>[], today: string, focus = 'all') {
+  function sameProject(current: Draft, draft: Draft) {
+    const key = projectKey(current);
+    return key !== undefined && key === projectKey(draft);
+  }
+
+  // Keep names local to file selection. Only numbered groups and report rows reach the page.
+  function agendaInput() {
+    const groups: ReturnType<typeof statusRows>[] = [];
+    const projects = new Map<string, number[]>();
+    function add(draft: Draft) {
+      const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections));
+      const key = projectKey(draft);
+      if (!key) return;
+      const numbers = projects.get(key) ?? [];
+      numbers.push(number);
+      projects.set(key,numbers);
+    }
+    function warning() {
+      const matches = [...projects.values()].filter(numbers => numbers.length > 1);
+      if (!matches.length) return '';
+      const list = new Intl.ListFormat('en');
+      return matches.map(numbers => `Drafts ${list.format(numbers.map(String))} may belong to the same project.`).join(' ') +
+        ' Each draft counts separately. Check that you selected only the latest file per project.';
+    }
+    return {add, groups, warning};
+  }
+  function agenda(groups: ReturnType<typeof statusRows>[], today: string, focus = 'all') {
     // Assign draft numbers and calendar IDs before filtering so they survive view changes.
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
       .sort(byDeadline).map((row,index) => ({...row,index}));
@@ -413,6 +441,6 @@ ${body.join('\n')}
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, draftRows, agenda, statusUpdate,
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, sameProject, agendaInput, agenda, statusUpdate,
     draftLimit, draftFields, parseDraft, draftChanges, changeReport, deadlines, calendarId, calendar, message, bundle, handout, audit};
 }

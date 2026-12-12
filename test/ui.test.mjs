@@ -1484,3 +1484,38 @@ test('late agenda reads cannot undo clear, reset or a newer selection', async t 
     else assert.match(get('#agenda-preview').textContent,/2 drafts/);
   }
 });
+
+test('snapshot warning survives filtering and copying, then clears on reselection, error or reset', async t => {
+  const editor = page(t);
+  const {w,get,enter,fill} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor);
+  fill();
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const closed = JSON.parse(first);
+  for (const section of closed.sections) section.items.forEach(item => item.checked = true);
+  const pair = [first,JSON.stringify(closed)];
+  await choose(...pair);
+  const warning = get('#agenda-warning');
+  assert.match(warning.textContent,/Drafts 1 and 2 may belong to the same project/);
+  assert.doesNotMatch(warning.textContent,/Acme|Northwind|refresh|private/i);
+  const focus = get('#agenda-focus');
+  focus.value = 'shared';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.match(get('#agenda-preview').textContent,/No matching open sections/);
+  get('#copy-agenda').click();
+  assert.doesNotMatch(w.getSelection().toString(),/same project/);
+  assert.match(warning.textContent,/Drafts 1 and 2/);
+  await choose(first);
+  assert.equal(warning.textContent,'');
+  await choose(...pair,'invalid');
+  assert.equal(warning.textContent,'');
+  for (const button of ['#agenda-clear','#clear']) {
+    await choose(...pair);
+    assert.match(warning.textContent,/Drafts 1 and 2/);
+    get(button).click();
+    assert.equal(warning.textContent,'');
+  }
+});

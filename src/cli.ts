@@ -21,6 +21,7 @@ const help = `offboardfirst — offline project handoffs
 Status summarizes a saved draft as of today or a chosen date.
 Agenda numbers drafts in input order and lists open sections by deadline.
 Calendar saves dated open sections as all-day events numbered by draft.
+Both commands warn on stderr when multiple files appear to describe one project.
 For both commands, --focus due includes overdue work and work due today.
 Use --as-of YYYY-MM-DD to set that cutoff. Calendar accepts it only with --focus due.
 Use --focus gaps for sections missing an owner or date. Calendars omit undated work.
@@ -102,8 +103,11 @@ function main([command, ...args]: string[]) {
       if (flags.has('as-of') && focus !== 'due') throw new Error('Calendar accepts --as-of only with --focus due.');
     }
     const seen = new Set<string>();
-    const groups = drafts.map((path,i) => kit.draftRows(readDraft(path, kit, `Draft ${i + 1}`, seen)));
-    const {text,events} = kit.agenda(groups, kit.reportDate(flags.get('as-of')), focus);
+    const input = kit.agendaInput();
+    drafts.forEach((path,i) => input.add(readDraft(path, kit, `Draft ${i + 1}`, seen)));
+    const {text,events} = kit.agenda(input.groups, kit.reportDate(flags.get('as-of')), focus);
+    const warning = input.warning();
+    if (warning) console.warn(warning);
     if (command === 'calendar') {
       if (!events.length) throw new Error('No open sections with due dates in this view.');
       return output(kit.calendar(events, kit.calendarId()));
