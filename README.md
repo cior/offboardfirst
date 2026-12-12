@@ -27,6 +27,20 @@ Save a draft before changing the project type, using **Reset all** or closing th
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
 
+## Print a checklist for the client
+
+Enter the client and agency names, then choose **Download printable handout**. Open `project-handoff.html` and use your browser’s Print command to print it or save a PDF. Check the print preview and turn off browser headers and footers if they show a local file path.
+
+The handout is a static snapshot that works offline. It includes the project details, support terms, contact, all 12 checks and every follow-up, even when filtered by owner. Review names and notes before sharing. It leaves out the cover message, draft controls and meeting agenda.
+
+An open item keeps its section open even after all its checks are confirmed. Missing owners and dates in open sections appear as **To confirm**.
+
+To make the same handout from a saved draft, use a new output filename.
+
+```sh
+node dist/cli.js handout --draft offboardfirst-draft.json --out handoff.html
+```
+
 ## Continue a handoff later
 
 Under **Project details**, expand **Save or open a draft** and choose **Save draft**. You can save before entering names. The downloaded `offboardfirst-draft.json` contains all project details, checked tasks and follow-ups in plain text, including sections hidden by an owner filter. Keep it private. Use **Review Markdown** to check the client handoff before sharing it.
@@ -140,7 +154,7 @@ Choose **Review and copy open work** below the checklist to prepare a plain-text
 
 To send a team just its tasks, enter the same **Owner** under **Add follow-up** in each of its sections. Under **Include sections by owner**, choose that team and review the preview. Names are case-sensitive and ignore spaces at either end. Each match includes the entire section's open work, including any notes. Choose **Unassigned sections** to find work that still needs an owner or **All sections** to see everything again.
 
-If you rename or remove the last entry for the selected owner, choose a new filter before copying. The filter only changes the open work preview and copy. The Markdown and calendar exports still cover the whole project.
+If you rename or remove the last entry for the selected owner, choose a new filter before copying. The filter only changes the open work preview and copy. The Markdown, handout and calendar exports still cover the whole project.
 
 For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
 
@@ -189,6 +203,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
 | `calendar --draft FILE [--draft FILE ...] --out FILE` | One calendar of due dates across saved drafts, labeled by draft number |
 | `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |
+| `handout --draft FILE --out FILE` | Printable HTML checklist with project details and follow-ups |
 | `bundle --draft FILE --out FILE` | Full Markdown handoff from saved checks, follow-ups and project details |
 | `bundle --preset TYPE` | Fresh Markdown checklist, editable support summary and client message |
 | `message` | Plain text to review and send yourself |
@@ -196,7 +211,7 @@ node dist/cli.js message --client "Acme Bakery" \
 
 For a fresh bundle, use `--preset website`, `--preset webapp` or `--preset retainer`, plus `--client` and `--agency`. The optional `--project` defaults to the project type. The `message` command requires `--project`, `--client` and `--agency`. Both accept `--warranty` and `--contact`. Omitted terms stay open for confirmation.
 
-Fresh bundles go to stdout unless you give `--out FILE`. Draft bundles always require `--out FILE`. File exports refuse to overwrite existing files. Use `--help` for syntax. Invalid input or a failed write exits with code 2. Shells can retain command history, so use the offline page if you prefer to keep names off the command line.
+Fresh bundles go to stdout unless you give `--out FILE`. Handouts and draft bundles always require `--out FILE`. File exports refuse to overwrite existing files. Use `--help` for syntax. Invalid input or a failed write exits with code 2. Shells can retain command history, so use the offline page if you prefer to keep names off the command line.
 
 ## Development
 

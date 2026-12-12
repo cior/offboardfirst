@@ -51,9 +51,11 @@ export function createKit() {
   function clean(value = '') {
     return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
   }
+  function htmlText(value: string) {
+    return clean(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
   function markdown(value: string) {
-    return clean(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/[\\`*_[\]|~]/g, '\\$&');
+    return htmlText(value).replace(/[\\`*_[\]|~]/g, '\\$&');
   }
   function sections(key: Preset) {
     const choice = presets[key];
@@ -309,6 +311,72 @@ export function createKit() {
     );
     return lines.join('\n');
   }
+  // Static handout. All project data goes into text nodes, never attributes or styles.
+  function handout(key: Preset, d: Details, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+    const groups = sections(key);
+    const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+    const open = openSections(key, checked, followUps);
+    const body = groups.map(({title,items},i) => {
+      const rows = items.map((item,j) => {
+        const state = checked.has(`${i}-${j}`) ? 'Confirmed' : 'Open';
+        return `<li><b class="${state.toLowerCase()}">${state}</b> ${htmlText(item)}</li>`;
+      });
+      const owner = clean(followUps[i]?.owner), due = clean(followUps[i]?.due);
+      const action = clean(followUps[i]?.action);
+      const needsWork = open.some(section => section.index === i);
+      const details = [];
+      if (owner || needsWork) details.push(`<strong>Owner</strong> ${htmlText(owner) || 'To confirm'}`);
+      if (due || needsWork) details.push(`<strong>Due</strong> ${htmlText(due) || 'To confirm'}`);
+      if (action) details.push(`<strong>Open items</strong> ${htmlText(action)}`);
+      return `<section>
+<h2>${i+1}. ${htmlText(title)}</h2>
+<ul>${rows.join('\n')}</ul>
+${details.length ? `<p>${details.join(' · ')}</p>` : ''}
+</section>`;
+    });
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Project handoff</title>
+<style>
+@page { margin: 14mm }
+body { max-width: 52rem; margin: 2rem auto; padding: 0 5%; color: #163432; font: 1rem/1.45 system-ui,sans-serif; overflow-wrap: anywhere }
+header { border-top: .25em solid #006a60; padding-top: .6em }
+small, .confirmed { color: #006a60; font-weight: bold }
+.open { color: #8a3b09; text-decoration: underline }
+small { text-transform: uppercase; letter-spacing: .1em }
+h1 { margin: .15em 0; font: 2em/1.1 Georgia,serif }
+section, footer { break-inside: avoid; border-top: 1px solid #aebeba; margin-top: 1em; padding-top: .6em }
+h2 { font-size: 1.12em; margin: 0; break-after: avoid }
+p, ul { margin: .35em 0 0; padding: 0 }
+li { list-style: none; margin: .25em 0; padding-left: 6.2em }
+b { display: inline-block; width: 7em; margin-left: -7em; font-size: .88em }
+footer { font-size: .9em }
+@media print {
+  body { margin: 0; padding: 0; max-width: none; font: 10.5pt/1.3 Arial,sans-serif; color: black }
+}
+</style>
+</head>
+<body>
+<header>
+<small>Project handoff · ${htmlText(presets[key].title)}</small>
+<h1>${htmlText(d.project)}</h1>
+<p><strong>Client</strong> ${htmlText(d.client)} · <strong>Agency</strong> ${htmlText(d.agency)}</p>
+<p>${checked.size} of ${total} checks confirmed · ${open.length} open section${open.length === 1 ? '' : 's'}</p>
+</header>
+${body.join('\n')}
+<footer>
+<h2>Support and warranty</h2>
+<p>${htmlText(d.warranty || '') || 'Confirm agreed terms and end date'}</p>
+<p><strong>Contact</strong> ${htmlText(d.contact || '') || 'To confirm'}</p>
+<p>This handoff is not a legal contract or legal advice.</p>
+</footer>
+</body>
+</html>\n`;
+  }
   function audit() {
     return ['# Day-one offboarding audit', '', disclaimer, '',
       '- [ ] Client can open the final files and restore a backup.',
@@ -319,5 +387,5 @@ export function createKit() {
     ].join('\n');
   }
   return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, draftRows, agenda, statusUpdate,
-    draftLimit, draftFields, parseDraft, draftChanges, deadlines, agendaDeadlines, calendarId, calendar, message, bundle, audit};
+    draftLimit, draftFields, parseDraft, draftChanges, deadlines, agendaDeadlines, calendarId, calendar, message, bundle, handout, audit};
 }

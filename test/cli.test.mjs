@@ -62,6 +62,33 @@ test('draft bundles require a new output file and reject conflicting or incomple
   writeFileSync(path,JSON.stringify(saved));
   reject(/Could not read draft/,'--out',out);
 });
+test('handouts require a valid named draft and a new output file', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'snapshot.json'), out = join(dir,'handoff.html');
+  const saved = draft('retainer');
+  const original = JSON.stringify(saved);
+  writeFileSync(path,original);
+  function reject(reason,...args) {
+    const result = run('handout',...args);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,/Private/);
+    assert.equal(existsSync(out),false);
+  }
+  reject(/--out is required/,'--draft',path);
+  reject(/--draft is required/,'--out',out);
+  reject(/EEXIST/,'--draft',path,'--out',path);
+  assert.equal(readFileSync(path,'utf8'),original);
+  reject(/Unsupported option/,'--draft',path,'--out',out,'--client','Private');
+  saved.details.agency = '   ';
+  writeFileSync(path,JSON.stringify(saved));
+  reject(/client and agency/i,'--draft',path,'--out',out);
+  saved.sections[0].due = '2028-02-31';
+  writeFileSync(path,JSON.stringify(saved));
+  reject(/Could not read draft/,'--draft',path,'--out',out);
+});
 test('audit lists ownership and support checks', () => {
   const result = run('audit');
   assert.equal(result.status,0);

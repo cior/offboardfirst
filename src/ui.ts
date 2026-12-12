@@ -166,7 +166,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     byId('hint').hidden = ready;
     preview.value = ready ? kit.message(fields) : '';
     byId('markdown').textContent = ready ? kit.bundle(key, fields, checked, followUps) : '';
-    return events;
+    return {events, key, fields, checked, followUps, ready};
   }
   form.addEventListener('submit', event => event.preventDefault());
   const editor = byId('editor');
@@ -223,11 +223,22 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   downloadDates.onclick = () => {
-    const events = refresh();
+    const {events} = refresh();
     if (!events.length) return;
     handoffId ||= kit.calendarId();
     download(kit.calendar(events, handoffId), 'text/calendar', 'handoff-dates.ics');
     dateStatus.textContent = 'Calendar download requested. Import the file in your calendar app.';
+  };
+  byId('handout').onclick = () => {
+    const {key, fields, checked, followUps, ready} = refresh();
+    if (!ready) return;
+    if (panel.querySelector('input[type=date]:invalid') ||
+        followUps.some(({due}) => due && !kit.validDate(due))) {
+      status.textContent = 'Complete or clear invalid due dates before exporting the handout.';
+      return;
+    }
+    download(kit.handout(key, fields, checked, followUps), 'text/html', 'project-handoff.html');
+    status.textContent = 'Handout download requested. Open the HTML file to review and print.';
   };
   byId('download').onclick = () => {
     refresh();
@@ -344,10 +355,12 @@ export function buildUi() {
 </div>
 <section id="outputs">
 <h2>Client handoff</h2>
-<p id="hint">Add your client and agency names to prepare the message and Markdown.</p>
+<p id="hint">Add your client and agency names to prepare the handoff.</p>
 <textarea id="preview" aria-label="Client message" readonly autocomplete="off" placeholder="Your client message will appear here."></textarea>
 <div class="actions"><button id="download" disabled>Download Markdown ↓</button>
+<button id="handout" disabled>Download printable handout</button>
 <button data-copy="bundle" disabled>Copy Markdown</button><button data-copy="message" disabled>Copy message</button></div>
+<small>The HTML handout includes names, contact details and all follow-ups, even when filtered. Review it before sharing.</small>
 <div role="status" id="status"></div>
 <details id="source"><summary>Review Markdown</summary><pre id="markdown"></pre></details>
 </section>

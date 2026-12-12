@@ -10,6 +10,7 @@ const help = `offboardfirst — offline project handoffs
   offboardfirst agenda --draft FILE [--draft FILE ...] [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
+  offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
   offboardfirst bundle --preset website|webapp|retainer --client NAME --agency NAME
     [--project NAME] [--warranty TEXT] [--contact TEXT] [--out FILE]
@@ -22,7 +23,8 @@ Agenda numbers drafts in input order and lists open sections by deadline.
 Calendar saves dated open sections as all-day events numbered by draft.
 Compare shows changes between two drafts of the same project type.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
-Bundle from a draft includes names and notes and requires --out.
+Handout saves a printable HTML checklist without the cover message.
+Handouts and draft bundles include names and notes and require --out.
 Output files must be new.`;
 
 const options = {
@@ -31,6 +33,7 @@ const options = {
   agenda: ['draft', 'as-of', 'out'],
   calendar: ['draft', 'out'],
   compare: ['before', 'after', 'out'],
+  handout: ['draft', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
   message: ['client', 'agency', 'project', 'warranty', 'contact'],
   audit: [],
@@ -117,16 +120,18 @@ function main([command, ...args]: string[]) {
     required('out');
     return output(buildUi());
   }
-  if (command === 'bundle' && flags.has('draft')) {
+  if (command === 'handout' || (command === 'bundle' && flags.has('draft'))) {
     required('out');
+    const path = required('draft');
     if (flags.size !== 2) throw new Error('Cannot combine --draft with a preset or project details.');
-    const draft = readDraft(required('draft'), kit);
+    const draft = readDraft(path, kit);
     const {client,agency,project,warranty,contact} = draft.details;
     if (!client?.trim() || !agency?.trim()) throw new Error('Add client and agency names to the draft first.');
     const details = {client, agency, project:project?.trim() || kit.presets[draft.preset].title, warranty, contact};
     // Match the page's treatment of whitespace-only follow-ups as empty sections.
     const followUps = draft.sections.map(({owner,due,action}) => ({owner:owner.trim(), due, action:action.trim()}));
-    return output(kit.bundle(draft.preset, details, kit.checkedItems(draft), followUps));
+    const render = command === 'handout' ? kit.handout : kit.bundle;
+    return output(render(draft.preset, details, kit.checkedItems(draft), followUps));
   }
   const key = command === 'bundle' ? kit.preset(required('preset')) : undefined;
   const details = {

@@ -430,6 +430,40 @@ test('download is click-only and includes current checklist state', async t => {
   assert.match(text,/- \[x\]/);
   assert.match(text,/Send source files/);
 });
+test('printable handout preserves open items after every check and treats entries as plain text', async t => {
+  const {get,enter,fill,w} = page(t);
+  const files = captureDownloads(w);
+  const button = get('#handout');
+  assert.equal(button.disabled,true);
+  fill();
+  enter('project','<b>Design & build</b>');
+  enter('action','Send <em>final</em> logo & notes',2);
+  enter('owner','Production',0);
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  enter('due','10000-01-01');
+  button.click();
+  assert.match(get('#status').textContent,/invalid due dates/);
+  assert.equal(files.length,0);
+  enter('due','');
+  button.click();
+  assert.equal(files[0].name,'project-handoff.html');
+  assert.equal(files[0].type,'text/html;charset=utf-8');
+  const doc = new w.DOMParser().parseFromString(await files[0].text,'text/html');
+  assert.equal(doc.querySelector('script,link,img,iframe,form,button,input,em,h1 b'),null);
+  assert.match(doc.querySelector('meta[http-equiv]').content,/default-src 'none'/);
+  assert.equal(doc.querySelector('h1').textContent,'<b>Design & build</b>');
+  assert.match(doc.body.textContent,/12 of 12 checks confirmed · 1 open section\b/);
+  assert.doesNotMatch(doc.body.textContent,/Hi Acme|Choose drafts|Reset all/);
+  const groups = doc.querySelectorAll('section');
+  assert.equal(groups.length,4);
+  assert.equal(groups[0].querySelector('p').textContent,'Owner Production');
+  assert.equal(groups[1].querySelector('p'),null);
+  assert.equal(groups[2].querySelector('p').textContent,
+    'Owner To confirm · Due To confirm · Open items Send <em>final</em> logo & notes');
+  assert.match(doc.querySelector('footer').textContent,/Confirm agreed terms and end date/);
+  get('#clear').click();
+  assert.equal(button.disabled,true);
+});
 test('calendar preview tracks open work even without project details', t => {
   const {get,enter,w} = page(t);
   const button = get('#download-dates');
@@ -538,7 +572,7 @@ function openDraft({get,w}, text) {
   return done;
 }
 
-test('CLI draft bundle matches the page download including checks and filtered-out follow-ups', async t => {
+test('CLI draft bundle and handout match the page download including checks and filtered-out follow-ups', async t => {
   const {get,enter,filterWork,fill,w} = page(t);
   const files = captureDownloads(w);
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
@@ -559,6 +593,7 @@ test('CLI draft bundle matches the page download including checks and filtered-o
   filterWork('Owner · Design');
   get('#draft-save').click();
   get('#download').click();
+  get('#handout').click();
   const text = await files[0].text;
   writeFileSync(path,text);
   const result = spawnSync(process.execPath,['dist/cli.js','bundle','--draft',path,'--out',out],{encoding:'utf8'});
@@ -571,6 +606,20 @@ test('CLI draft bundle matches the page download including checks and filtered-o
   assert.match(markdown,/^# Web app — project handoff/);
   assert.equal(markdown.match(/^- \[x\]/gm).length,2);
   assert.match(markdown,/Operations[\s\S]*2028-02-29[\s\S]*Send &lt;report&gt; &amp;/);
+
+  const printable = join(dir,'handoff.html');
+  const handout = spawnSync(process.execPath,['dist/cli.js','handout','--draft',path,'--out',printable],{encoding:'utf8'});
+  assert.equal(handout.status,0,handout.stderr);
+  assert.equal(handout.stdout,`Wrote ${printable}\n`);
+  const html = readFileSync(printable,'utf8');
+  assert.equal(html,await files[2].text);
+  const doc = new w.DOMParser().parseFromString(html,'text/html');
+  assert.equal(doc.querySelector('h1').textContent,'Web app');
+  assert.equal(doc.querySelectorAll('li').length,12);
+  assert.deepEqual([...doc.querySelectorAll('li b')].map(el => el.textContent),
+    Array.from({length:12},(_,i) => i === 1 || i === 11 ? 'Confirmed' : 'Open'));
+  assert.match(doc.body.textContent,/Operations.*2028-02-29.*Send <report> & \[notes\]/);
+  assert.match(doc.body.textContent,/Two weeks[\s\S]*Support desk/);
 });
 
 test('CLI status matches a saved page across owner filters and reporting dates', async t => {
