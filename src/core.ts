@@ -1,0 +1,110 @@
+export interface Details {
+  client: string;
+  agency: string;
+  project: string;
+  warranty?: string;
+  contact?: string;
+}
+
+export type Preset = 'website' | 'webapp' | 'retainer';
+
+// The offline page embeds this same self-contained factory. Keep it free of imports.
+export function createKit() {
+  const disclaimer = 'Editable project offboarding checklist and summary. This is not a legal contract or legal advice.';
+  const presets = {
+    website: {
+      title: 'Website',
+      transfer: 'Hand over the CMS, theme source, licensed media and a current site export.',
+      ownership: 'Verify the client controls the domain renewal and hosting plan. Test the contact form with them.',
+      support: 'List outstanding content changes, plugin renewals and who handles future updates.',
+    },
+    webapp: {
+      title: 'Web app',
+      transfer: 'Share the repository, release notes, deployment runbook and backup restore procedure.',
+      ownership: 'Verify client ownership of cloud, database and monitoring accounts. Confirm billing alerts.',
+      support: 'Record known issues, release rollback contacts and the incident escalation path.',
+    },
+    retainer: {
+      title: 'Retainer',
+      transfer: 'Deliver the final report, editable work files and a list of open requests with owners.',
+      ownership: 'Review recurring subscriptions, scheduled work and the final billing period with the client.',
+      support: 'Agree who handles open tickets after the final service date and close recurring meetings.',
+    },
+  };
+  function preset(value: string): Preset {
+    if (!Object.hasOwn(presets, value)) throw new Error('Unknown preset. Choose website, webapp or retainer.');
+    return value as Preset;
+  }
+  function clean(value = '') {
+    return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
+  }
+  function markdown(value: string) {
+    return clean(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/[\\`*_[\]|~]/g, '\\$&');
+  }
+  function sections(key: Preset) {
+    const choice = presets[key];
+    return [
+      {title: 'Repository & asset transfer', items: [
+        choice.transfer,
+        'Ask the client to open the files and confirm they can use or export them independently.',
+        'Record missing assets, restrictions and the person responsible for each follow-up.',
+      ]},
+      {title: 'DNS, hosting & billing ownership', items: [
+        'Confirm the client can manage DNS and reach the registrar and host without agency assistance.',
+        choice.ownership,
+        'Confirm renewal dates, payment ownership and where invoices and service alerts go.',
+      ]},
+      {title: 'Agency access & credential rotation', items: [
+        'Confirm a client administrator has independent access and recovery details before any removal.',
+        'Have the client review agency access and remove unneeded users, invitations and integrations.',
+        'Agree who will rotate shared credentials and verify service continuity. Keep secrets out of this document.',
+      ]},
+      {title: 'Post-launch support & warranty', items: [
+        choice.support,
+        'Confirm the agreed coverage, exclusions, support contact and end date in writing.',
+        'Ask for receipt of the handoff and document unresolved items with owners and dates.',
+      ]},
+    ];
+  }
+  function message(d: Details) {
+    const coverage = clean(d.warranty);
+    const contact = clean(d.contact);
+    return [
+      `Hi ${clean(d.client)},`,
+      `Here’s the handoff checklist for ${clean(d.project)}. Please confirm you can open the project files and manage the accounts and billing listed. Let us know if anything is missing before we close out our access.`,
+      coverage ? `Support and warranty summary for your review: ${coverage}.` : 'Please confirm any remaining support arrangements with us.',
+      contact ? `For follow-up, contact ${contact}.` : 'You can reply here with any questions or outstanding items.',
+      `Thanks,\n${clean(d.agency)}`,
+    ].join('\n\n');
+  }
+  function bundle(key: Preset, d: Details, checked: ReadonlySet<string> = new Set()) {
+    const lines = [
+      `# ${markdown(d.project)} — project handoff`, '', disclaimer, '',
+      `**Client:** ${markdown(d.client)}  `, `**Agency:** ${markdown(d.agency)}  `,
+      `**Project type:** ${presets[key].title}`, '',
+    ];
+    for (const [i, group] of sections(key).entries()) {
+      lines.push(`## ${group.title}`, '');
+      group.items.forEach((item,j) => lines.push(`- [${checked.has(`${i}-${j}`) ? 'x' : ' '}] ${item}`));
+      lines.push('', 'Owner / due date / open items: [Confirm with client]', '');
+    }
+    lines.push(
+      `**Coverage and dates:** ${markdown(d.warranty || '') || '[Confirm agreed terms and end date]'}  `,
+      `**Support contact:** ${markdown(d.contact || '') || '[Confirm contact]'}`,
+      '', '## Client offboarding message', '',
+      ...message(d).split('\n').map(line => line ? `> ${markdown(line)}` : '>'), '',
+    );
+    return lines.join('\n');
+  }
+  function audit() {
+    return ['# Day-one offboarding audit', '', disclaimer, '',
+      '- [ ] Client can open the final files and restore a backup.',
+      '- [ ] Client controls the domain, hosting, billing and recovery contacts.',
+      '- [ ] Client administrator access is confirmed before agency access changes.',
+      '- [ ] Access review and credential rotation have assigned owners.',
+      '- [ ] Support dates, contact and unresolved items are confirmed.', '',
+    ].join('\n');
+  }
+  return {disclaimer, presets, preset, sections, message, bundle, audit};
+}

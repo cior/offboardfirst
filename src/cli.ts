@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+import {writeFileSync} from 'node:fs';
+import {createKit} from './core.js';
+import {buildUi} from './ui.js';
+
+const help = `offboardfirst — offline project handoffs
+
+  offboardfirst ui --out handoff.html
+  offboardfirst bundle --preset website|webapp|retainer --client NAME --agency NAME
+    [--project NAME] [--warranty TEXT] [--contact TEXT] [--out FILE]
+  offboardfirst message --client NAME --agency NAME --project NAME
+    [--warranty TEXT] [--contact TEXT]
+  offboardfirst audit
+
+Output files must be new. Omit --out on a bundle to print Markdown.`;
+
+const options = {
+  ui: ['out'],
+  bundle: ['preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
+  message: ['client', 'agency', 'project', 'warranty', 'contact'],
+  audit: [],
+};
+
+function main([command, ...args]: string[]) {
+  if (!command || command === '--help' || command === '-h') return console.log(help);
+  if (!Object.hasOwn(options, command)) throw new Error('Unknown command. See --help.');
+  const allowed: string[] = options[command as keyof typeof options];
+  const flags = new Map<string, string>();
+  for (let i=0; i<args.length; i+=2) {
+    const arg = args[i]!;
+    const name = arg.slice(2);
+    if (!arg.startsWith('--') || !allowed.includes(name)) throw new Error(`Unsupported option for ${command}. See --help.`);
+    if (flags.has(name)) throw new Error(`Duplicate option --${name}.`);
+    const value = args[i+1];
+    if (!value?.trim() || value.startsWith('--')) throw new Error(`Missing value for --${name}.`);
+    flags.set(name, value);
+  }
+  function required(name: string) {
+    const value = flags.get(name);
+    if (!value) throw new Error(`--${name} is required.`);
+    return value;
+  }
+  function output(text: string) {
+    if (!flags.has('out')) return void process.stdout.write(text);
+    const path = required('out');
+    writeFileSync(path, text, {flag: 'wx', mode: 0o600});
+    console.log(`Wrote ${path}`);
+  }
+  const kit = createKit();
+  if (command === 'audit') return output(kit.audit());
+  if (command === 'ui') {
+    required('out');
+    return output(buildUi());
+  }
+  const key = command === 'bundle' ? kit.preset(required('preset')) : undefined;
+  const details = {
+    client: required('client'), agency: required('agency'),
+    project: key ? flags.get('project') ?? kit.presets[key].title : required('project'),
+    warranty: flags.get('warranty'), contact: flags.get('contact'),
+  };
+  output(key ? kit.bundle(key, details) : kit.message(details) + '\n');
+}
+
+try {
+  main(process.argv.slice(2));
+} catch (error) {
+  const reason = error instanceof Error ? error.message : 'Unexpected failure';
+  console.error('offboardfirst:', reason);
+  process.exitCode = 2;
+}

@@ -1,0 +1,29 @@
+{
+  "name": "offboardfirst",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline client offboarding checklists, handoff messages and project summaries",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "offboardfirst": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.9.3"
+  }
+}
