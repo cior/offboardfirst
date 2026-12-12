@@ -117,7 +117,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     workStatus.textContent = '';
     dateStatus.textContent = '';
     const key = syncChecklist();
-    renderMeeting();
+    renderDraft();
     const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const checked = new Set(boxes.filter(box => box.checked).map(box => box.value));
     const followUps = [...panel.querySelectorAll('details')].map(details => {
@@ -281,7 +281,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     download(text, 'text/markdown', 'project-handoff.md');
     status.textContent = 'Markdown download requested.';
   };
-  const renderMeeting = setupDraft(kit, () => syncChecklist(true), refresh, download);
+  const renderDraft = setupDraft(kit, () => syncChecklist(true), refresh, download);
   byId('note').textContent = kit.disclaimer;
   refresh();
 }
@@ -316,7 +316,7 @@ export function buildUi() {
 <small>Keep passwords and access codes out of this summary.</small>
 </form>
 <details id="draft">
-<summary>Save or open a draft</summary>
+<summary>Save or open a draft<span id="draft-unsaved" hidden> · Unsaved changes</span></summary>
 <small>Drafts include all project details and follow-ups in plain text, even when filtered. Keep the file private.</small>
 <div class="actions">
 <button id="draft-save">Save draft</button>

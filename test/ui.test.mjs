@@ -1260,16 +1260,94 @@ test('new edits, resets and newer selections invalidate pending and in-flight dr
   assert.equal(get('[name=client]').value,'Edited');
 });
 
+function assertUnsaved({w,get}, expected) {
+  const event = new w.Event('beforeunload',{cancelable:true});
+  w.dispatchEvent(event);
+  assert.equal(event.defaultPrevented,expected);
+  assert.equal(get('#draft-unsaved').hidden,!expected);
+}
+
+test('leaving warns only for changes to the editable draft, including hidden follow-ups', async t => {
+  const editor = page(t);
+  const {get,enter,fill,filterWork,w} = editor;
+  const files = captureDownloads(w);
+  assertUnsaved(editor,false);
+  enter('preset','webapp');
+  assertUnsaved(editor,true);
+  enter('preset','website');
+  assertUnsaved(editor,false);
+  fill();
+  assertUnsaved(editor,true);
+  get('#download').click();
+  get('#handout').click();
+  assertUnsaved(editor,true);
+  enter('owner','Design');
+  get('#draft-save').click();
+  assertUnsaved(editor,false);
+  filterWork('Owner · Design');
+  get('#meeting-start').click();
+  await agendaPicker(editor)(await files[2].text);
+  assertUnsaved(editor,false);
+  for (const [field,value] of [['owner','Billing'],['due','2028-02-29'],['action','Send logo']]) {
+    enter(field,value,3);
+    assertUnsaved(editor,true);
+    enter(field,'',3);
+    assertUnsaved(editor,false);
+  }
+  get('#groups input').click();
+  assertUnsaved(editor,true);
+  w.confirm = () => false;
+  get('#clear').click();
+  assertUnsaved(editor,true);
+  w.confirm = () => true;
+  get('#clear').click();
+  assertUnsaved(editor,false);
+  enter('client','New project');
+  assertUnsaved(editor,true);
+});
+
+test('only full replacement adopts the incoming draft as the saved version', async t => {
+  const editor = page(t);
+  const {get,enter,fill,w} = editor;
+  const files = captureDownloads(w);
+  fill();
+  get('#draft-save').click();
+  const other = JSON.parse(await files[0].text);
+  other.sections[0].items[0].checked = true;
+  other.details = Object.fromEntries(Object.entries(other.details).reverse());
+  other.details.warranty = 'One month';
+  const incoming = JSON.stringify(other);
+  await openDraft(editor,incoming);
+  get('#draft-choices input').click();
+  assertUnsaved(editor,false);
+  get('#draft-add').click();
+  assertUnsaved(editor,true);
+  get('#groups input').click();
+  assertUnsaved(editor,false);
+  enter('project','Local change');
+  await openDraft(editor,incoming);
+  assertUnsaved(editor,true);
+  get('#draft-replace').click();
+  assertUnsaved(editor,false);
+  enter('warranty','');
+  assertUnsaved(editor,true);
+  enter('warranty','One month');
+  assertUnsaved(editor,false);
+});
+
 test('save refuses dates and file sizes that could not be reopened', t => {
   const {get,enter,w} = page(t);
   const files = captureDownloads(w);
   enter('due','10000-01-01');
   get('#draft-save').click();
   assert.match(get('#draft-status').textContent,/invalid due dates/);
+  assertUnsaved({get,w},true);
   enter('due','');
+  assertUnsaved({get,w},false);
   enter('client','é'.repeat(524288));
   get('#draft-save').click();
   assert.match(get('#draft-status').textContent,/exceeds 1 MiB/);
+  assertUnsaved({get,w},true);
   assert.equal(files.length,0);
 });
 

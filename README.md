@@ -25,7 +25,7 @@ Open `offboardfirst.html` in a browser. Once generated, the HTML file works by i
 
 Changing the project type keeps project details and the separate meeting agenda. It clears checks, follow-ups and the meeting recap. **Reset all** clears all of them, including the details and agenda.
 
-Before either action clears work, the page asks for confirmation. The prompt counts confirmed checks and sections with follow-ups, including collapsed sections. Choose **Cancel** to keep working. Save a draft to keep your checklist and details, and copy the recap or agenda separately. Closing the page still discards unsaved work without a prompt.
+Before either action clears work, the page asks for confirmation. The prompt counts confirmed checks and sections with follow-ups, including collapsed sections. Choose **Cancel** to keep working. Save a draft to keep your checklist and details, and copy the recap or agenda separately.
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
 
@@ -46,6 +46,10 @@ node dist/cli.js handout --draft offboardfirst-draft.json --out handoff.html
 ## Continue a handoff later
 
 Under **Project details**, expand **Save or open a draft** and choose **Save draft**. You can save before entering names. The downloaded `offboardfirst-draft.json` contains all project details, checked tasks and follow-ups in plain text, including sections hidden by an owner filter. Keep it private. Use **Review Markdown** to check the client handoff before sharing it.
+
+Look for **Unsaved changes** beside the draft controls after editing the project type, details, checks or follow-ups. The page compares your work with the last draft you opened or exported, starting with a blank handoff. Undo those edits and the label disappears. Exporting Markdown or a handout leaves the label in place.
+
+While the label is visible, the page asks your browser to warn you before you close, reload or navigate away. Browsers can skip the warning. **Save draft** clears the label when the download starts, even if you cancel it. Check that the file arrived before leaving. The meeting recap and agenda are separate from the draft and don't trigger this warning.
 
 Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. Under **Full replacement**, the preview flags checks that would reopen and fields that would be cleared. Expand **Review all changes** to see which tasks would change, even if the confirmed count stays the same. The list shows old and new due dates and identifies changed fields without repeating names or notes.
 
