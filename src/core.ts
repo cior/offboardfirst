@@ -103,6 +103,27 @@ export function createKit() {
     const date = new Date(due);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === due;
   }
+  function statusUpdate(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], now = new Date()) {
+    // Due dates are local calendar days. UTC can be a day ahead or behind.
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map((part,i) => String(part).padStart(i ? 2 : 4,'0')).join('-');
+    const total = sections(key).reduce((sum, group) => sum + group.items.length, 0);
+    const lines = [`Handoff status · ${today}`, `${checked.size} of ${total} checks confirmed`];
+    // Only fixed labels, counts and valid dates belong in the shared update.
+    const rows = openSections(key, checked, followUps).map(({title, remaining, owner, action, due}) => {
+      const date = validDate(due) ? due : '';
+      const timing = !date ? 'Needs date' : date < today ? `Overdue (${date})` :
+        date === today ? 'Due today' : `Due ${date}`;
+      const parts = [timing, title];
+      if (remaining.length) parts.push(`${remaining.length} unchecked`);
+      if (action) parts.push('Open items');
+      if (!owner) parts.push('Needs owner');
+      return {date, text: parts.join(' · ')};
+    });
+    rows.sort((a,b) => Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date));
+    if (!rows.length) lines.push('No open work');
+    return [...lines, ...rows.map(row => '- ' + row.text)].join('\n');
+  }
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
     // Only fixed section titles and validated dates cross into the calendar.
     return openSections(key, checked, followUps).flatMap(({index, title, due}) => {
@@ -168,5 +189,5 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, deadlines, calendar, message, bundle, audit};
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, statusUpdate, deadlines, calendar, message, bundle, audit};
 }

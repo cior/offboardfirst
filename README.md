@@ -41,6 +41,23 @@ The progress bar counts checkboxes. If you confirm all 12 checks but still have 
 
 Expand the summary to see which sections still need an owner or due date. Choose a section to jump to its first missing field. If both are filled in, the page focuses the open items field or the first unchecked task. The summary always covers the whole project, even when you filter the list for copying.
 
+## Share progress without names or notes
+
+Open **Share status without names or notes** below the checklist, review the preview and choose **Copy status update**. This works before you enter client details. The update covers the whole project, even if you filter open work by owner.
+
+The update shows the number of confirmed checks and lists open sections by due date, with undated sections last. It uses your device's local date to flag overdue work and work due today. A section can still show **Open items** after all its checks are confirmed.
+
+For example, a team can see that a transfer needs an owner without seeing the note about the missing file.
+
+```text
+Handoff status · 2028-02-29
+11 of 12 checks confirmed
+- Overdue (2028-02-28) · Repository & asset transfer · Open items · Needs owner
+- Due today · Post-launch support & warranty · 1 unchecked
+```
+
+The update includes section titles and dates. It leaves out project details, owner names, task wording and note text. To send the actual tasks and notes, use **Review and copy open work**.
+
 ## Share just the open work
 
 Choose **Review and copy open work** below the checklist to prepare a plain-text update for a ticket or email. You can do this before entering client and agency names. Review the list, then choose **Copy open work**. It includes unchecked tasks and open items by section, along with any owners and dates you entered. It omits the project details form and client message.

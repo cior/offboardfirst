@@ -12,6 +12,9 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) 
   const followUp = byId('follow-up') as HTMLTemplateElement;
   const outputs = byId('outputs');
   const status = byId('status');
+  const update = byId('update');
+  const updateReview = byId('update-review') as HTMLDetailsElement;
+  const updateStatus = byId('update-status');
   const workStatus = byId('work-status');
   const work = byId('work');
   const workOwner = byId('work-owner') as HTMLSelectElement;
@@ -107,6 +110,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) 
   function refresh() {
     revision++;
     status.textContent = '';
+    updateStatus.textContent = '';
     workStatus.textContent = '';
     dateStatus.textContent = '';
     const key = syncChecklist();
@@ -120,6 +124,16 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) 
     });
     byId('count').textContent = `${checked.size} of ${boxes.length} confirmed`;
     updateOverview(kit.openSections(key, checked, followUps));
+    function renderUpdate() {
+      const text = kit.statusUpdate(key, checked, followUps);
+      if (text !== update.textContent) {
+        update.textContent = text;
+        updateStatus.textContent = '';
+      }
+    }
+    renderUpdate();
+    // Recheck the local day when reviewing a page left open overnight.
+    updateReview.ontoggle = () => { if (updateReview.open) renderUpdate(); };
     updateOwners([...new Set(followUps.map(item => item.owner).filter(Boolean))]);
     const allOwners = workOwner.value === 'all';
     const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
@@ -187,6 +201,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) 
       }
     };
   }
+  bindCopy(byId('copy-update'), update, 'Status update copied.', updateStatus);
   bindCopy(copyWork, work, 'Open work copied.', workStatus);
   bindCopy(document.querySelector('[data-copy="bundle"]')!, byId('markdown'), 'Markdown copied.');
   bindCopy(document.querySelector('[data-copy="message"]')!, preview, 'Message copied.');
@@ -284,6 +299,13 @@ export function buildUi() {
 </details>
 </template>
 <div id="groups"></div>
+<details id="update-review">
+<summary>Share status without names or notes</summary>
+<small>Includes the whole project, even when you filter open work by owner. Review section titles and due dates before sharing.</small>
+<pre id="update"></pre>
+<button id="copy-update">Copy status update</button>
+<div role="status" id="update-status"></div>
+</details>
 <details id="work-review">
 <summary id="work-summary">Review and copy open work</summary>
 <label>Include sections by owner<select id="work-owner" autocomplete="off">

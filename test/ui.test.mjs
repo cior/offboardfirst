@@ -172,6 +172,86 @@ test('open work copies only unchecked tasks and their section follow-ups', async
   assert.equal(get('#work-status').textContent,'Open work copied.');
   assert.equal(get('#status').textContent,'');
 });
+test('status uses the local day, puts missing dates last and excludes free text', () => {
+  const kit = createKit();
+  const checked = new Set(['0-0','0-1','0-2','1-0']);
+  const followUps = [
+    {owner:'Design team', due:'2028-03-01', action:'Private note'},
+    {owner:'  ', due:'2028-02-29'},
+    {due:'2028-02-30'},
+    {owner:'Support', due:'2028-02-28'},
+  ];
+  for (const hour of [0,23]) {
+    assert.equal(kit.statusUpdate('website',checked,followUps,new Date(2028,1,29,hour)), [
+      'Handoff status · 2028-02-29',
+      '4 of 12 checks confirmed',
+      '- Overdue (2028-02-28) · Post-launch support & warranty · 3 unchecked',
+      '- Due today · DNS, hosting & billing ownership · 2 unchecked · Needs owner',
+      '- Due 2028-03-01 · Repository & asset transfer · Open items',
+      '- Needs date · Agency access & credential rotation · 3 unchecked · Needs owner',
+    ].join('\n'));
+  }
+});
+test('reviewing and copying status after midnight use the new local day', async t => {
+  const {get,enter,w} = page(t);
+  let day = 28;
+  w.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [2028,1,day])); }
+  };
+  enter('due','2028-02-29');
+  assert.match(get('#update').textContent,/Due 2028-02-29 · Repository/);
+  day++;
+  const review = get('#update-review');
+  const toggled = new Promise(resolve => review.addEventListener('toggle',resolve,{once:true}));
+  review.open = true;
+  await toggled;
+  assert.match(get('#update').textContent,/Due today · Repository/);
+  day++;
+  get('#copy-update').click();
+  assert.match(w.getSelection().toString(),/^Handoff status · 2028-03-01\n.*\n- Overdue \(2028-02-29\) · Repository/);
+});
+test('status copies the reviewed whole project without names or notes even with an owner filter', async t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  fill();
+  enter('warranty','Private terms');
+  enter('contact','Private desk');
+  enter('owner','Studio');
+  enter('owner','Finance',1);
+  enter('action','Private invoice',1);
+  enter('due','2028-01-01',1);
+  const preview = get('#update').textContent;
+  filterWork('Owner · Studio');
+  assert.doesNotMatch(get('#work').textContent,/DNS/);
+  assert.equal(get('#update').textContent,preview);
+  assert.match(preview,/DNS, hosting & billing ownership · 3 unchecked · Open items/);
+  assert.doesNotMatch(preview,/Acme Bakery|Northwind|Site refresh|Private|Studio|Finance|licensed media/);
+  assert.equal(copied.length,0);
+  get('#copy-update').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(copied,[preview]);
+  assert.equal(get('#update-status').textContent,'Status update copied.');
+  get('#clear').click();
+  assert.equal(get('#update-status').textContent,'');
+  assert.equal(get('#update').textContent.match(/Needs date/g).length,4);
+  assert.doesNotMatch(get('#update').textContent,/Open items/);
+});
+test('status keeps open items after the last check and supports manual copy without project details', async t => {
+  const {get,enter,w} = page(t);
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  enter('due','2028-02-29');
+  enter('owner','Team');
+  enter('action','Send artwork',3);
+  get('#copy-update').click();
+  await new Promise(resolve => w.setTimeout(resolve,0));
+  assert.equal(get('#update-review').open,true);
+  assert.equal(w.getSelection().toString(),get('#update').textContent);
+  assert.match(w.getSelection().toString(),/12 of 12 checks confirmed\n- Needs date · Post-launch support & warranty · Open items · Needs owner$/);
+  enter('action',' ',3);
+  assert.match(get('#update').textContent,/12 of 12 checks confirmed\nNo open work$/);
+  assert.equal(get('#update-status').textContent,'');
+});
 test('owner filter copies matching sections and leaves the full handoff and dates intact', async t => {
   const {get,enter,filterWork,fill,w} = page(t);
   const copied = [];
