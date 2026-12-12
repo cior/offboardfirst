@@ -208,7 +208,7 @@ export function createKit() {
       if (remaining.length) parts.push(`${remaining.length} unchecked`);
       if (action) parts.push('Open items');
       if (!owner) parts.push('Needs owner');
-      return {date, title, text: parts.join(' · ')};
+      return {date, title, needsOwner: !owner, text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -229,27 +229,32 @@ export function createKit() {
   function draftRows(draft: Draft) {
     return statusRows(draft.preset, checkedItems(draft), draft.sections);
   }
-  function agendaRows(groups: ReturnType<typeof draftRows>[]) {
-    return groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1}))).sort(byDeadline);
-  }
-  function agenda(groups: ReturnType<typeof draftRows>[], today: string) {
-    const rows = agendaRows(groups);
+  function agenda(groups: ReturnType<typeof draftRows>[], today: string, focus = 'all') {
+    if (focus !== 'all' && focus !== 'due' && focus !== 'gaps') {
+      throw new Error('Choose all, due or gaps for --focus.');
+    }
+    // Assign draft numbers and calendar IDs before filtering so they survive view changes.
+    const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
+      .sort(byDeadline).map((row,index) => ({...row,index}));
+    const rows = focus === 'due' ? all.filter(row => row.date && row.date <= today) :
+      focus === 'gaps' ? all.filter(row => row.needsOwner || !row.date) : all;
+    const label = focus === 'due' ? ' · Overdue or due today' :
+      focus === 'gaps' ? ' · Missing owner or date' : '';
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;
     const undated = rows.filter(row => !row.date).length;
     const lines = [
-      `Handoff agenda · ${today}`,
-      `${groups.length} draft${groups.length === 1 ? '' : 's'} · ${rows.length} open section${rows.length === 1 ? '' : 's'}` +
+      `Handoff agenda · ${today}${label}`,
+      `${groups.length} draft${groups.length === 1 ? '' : 's'} · ` +
+        (focus === 'all' ? '' : `Showing ${rows.length} of `) +
+        `${all.length} open section${all.length === 1 ? '' : 's'}` +
         ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`,
     ];
-    if (!rows.length) lines.push('No open work');
-    return [...lines, ...rows.map(({draft,date,text}) =>
-      `- Draft ${draft} · ${timing(date, today)} · ${text}`)].join('\n');
-  }
-  function agendaDeadlines(groups: ReturnType<typeof draftRows>[]) {
-    // A selection is immutable. Number events across the entire selection to keep UIDs distinct.
-    return agendaRows(groups).filter(row => row.date).map(({draft,date,title},index) =>
+    if (!rows.length) lines.push(all.length ? 'No matching open sections' : 'No open work');
+    for (const {draft,date,text} of rows) lines.push(`- Draft ${draft} · ${timing(date, today)} · ${text}`);
+    const events = rows.filter(row => row.date).map(({draft,date,title,index}) =>
       ({index, summary:`Draft ${draft}: ${title}`, due:date}));
+    return {text:lines.join('\n'), events};
   }
 
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
@@ -387,5 +392,5 @@ ${body.join('\n')}
     ].join('\n');
   }
   return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, draftRows, agenda, statusUpdate,
-    draftLimit, draftFields, parseDraft, draftChanges, deadlines, agendaDeadlines, calendarId, calendar, message, bundle, handout, audit};
+    draftLimit, draftFields, parseDraft, draftChanges, deadlines, calendarId, calendar, message, bundle, handout, audit};
 }

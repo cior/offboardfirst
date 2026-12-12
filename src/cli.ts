@@ -7,8 +7,8 @@ const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst agenda --draft FILE [--draft FILE ...] [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst calendar --draft FILE [--draft FILE ...] --out deadlines.ics
+  offboardfirst agenda --draft FILE [--draft FILE ...] [--focus all|due|gaps] [--as-of YYYY-MM-DD] [--out FILE]
+  offboardfirst calendar --draft FILE [--draft FILE ...] [--focus all|due|gaps] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
@@ -21,6 +21,9 @@ const help = `offboardfirst — offline project handoffs
 Status summarizes a saved draft as of today or a chosen date.
 Agenda numbers drafts in input order and lists open sections by deadline.
 Calendar saves dated open sections as all-day events numbered by draft.
+For both commands, --focus due includes overdue work and work due today.
+Use --as-of YYYY-MM-DD to set that cutoff. Calendar accepts it only with --focus due.
+Use --focus gaps for sections missing an owner or date. Calendars omit undated work.
 Compare shows changes between two drafts of the same project type.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
 Handout saves a printable HTML checklist without the cover message.
@@ -30,8 +33,8 @@ Output files must be new.`;
 const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
-  agenda: ['draft', 'as-of', 'out'],
-  calendar: ['draft', 'out'],
+  agenda: ['draft', 'as-of', 'focus', 'out'],
+  calendar: ['draft', 'as-of', 'focus', 'out'],
   compare: ['before', 'after', 'out'],
   handout: ['draft', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
@@ -92,15 +95,19 @@ function main([command, ...args]: string[]) {
   if (command === 'audit') return output(kit.audit());
   if (multiple) {
     if (!drafts.length) throw new Error('--draft is required.');
-    if (command === 'calendar') required('out');
+    const focus = flags.get('focus');
+    if (command === 'calendar') {
+      required('out');
+      if (flags.has('as-of') && focus !== 'due') throw new Error('Calendar accepts --as-of only with --focus due.');
+    }
     const seen = new Set<string>();
     const groups = drafts.map((path,i) => kit.draftRows(readDraft(path, kit, `Draft ${i + 1}`, seen)));
+    const {text,events} = kit.agenda(groups, kit.reportDate(flags.get('as-of')), focus);
     if (command === 'calendar') {
-      const events = kit.agendaDeadlines(groups);
-      if (!events.length) throw new Error('No open sections with due dates.');
+      if (!events.length) throw new Error('No open sections with due dates in this view.');
       return output(kit.calendar(events, kit.calendarId()));
     }
-    return output(kit.agenda(groups, kit.reportDate(flags.get('as-of'))) + '\n');
+    return output(text + '\n');
   }
   if (command === 'compare') {
     const before = required('before'), after = required('after');

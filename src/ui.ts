@@ -369,13 +369,19 @@ export function buildUi() {
 <small>Choose one JSON draft per project. Only saved files count. Your current checklist stays unchanged.</small>
 <div class="actions">
 <label>Meeting date <input id="agenda-date" type="date" max="9999-12-31" autocomplete="off" required></label>
+<label>Include in agenda and calendar
+<select id="agenda-focus" autocomplete="off">
+<option value="all">All open sections</option>
+<option value="due">Due by meeting date</option>
+<option value="gaps">Missing owner or date</option>
+</select></label>
 <button id="agenda-open">Choose drafts…</button>
 <input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>
 <button id="agenda-clear">Clear agenda</button>
 </div>
 <details id="agenda-key" hidden><summary>Show filenames (private)</summary><ul id="agenda-names"></ul></details>
 <pre id="agenda-preview" hidden></pre>
-<small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated open sections, even if overdue. Importing again may create duplicates.</small>
+<small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>
 <div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>
 <button id="agenda-calendar" disabled>Download agenda calendar (.ics)</button></div>
 <div role="status" id="agenda-status"></div>

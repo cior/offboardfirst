@@ -1093,6 +1093,53 @@ test('agenda calendars use only selected drafts and keep event IDs until the sel
   assert.equal(get('#download-dates').disabled,false);
 });
 
+test('agenda filters update copy and calendar together without renumbering matching events', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor);
+  const focus = get('#agenda-focus'), date = get('#agenda-date'), calendar = get('#agenda-calendar');
+  const preview = get('#agenda-preview');
+  const change = (field,value) => {
+    field.value = value;
+    field.dispatchEvent(new w.Event('change'));
+  };
+  enter('owner','Private team');
+  enter('due','2028-02-28');
+  enter('due','2028-02-29',1);
+  enter('owner','Private group',2);
+  get('#draft-save').click();
+  const saved = await files[0].text;
+  await choose(saved);
+  assert.equal(focus.value,'all');
+  calendar.click();
+  const ids = (await files[1].text).match(/^UID:.+$/gm);
+  assert.equal(ids.length,2);
+  change(focus,'gaps');
+  assert.match(preview.textContent,/Showing 3 of 4 open sections .*2 undated/);
+  assert.doesNotMatch(preview.textContent,/Private|Repository/);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  assert.deepEqual((await files[2].text).match(/^UID:.+$/gm),[ids[1]]);
+  change(date,'2028-02-28');
+  change(focus,'due');
+  assert.match(preview.textContent,/Showing 1 of 4 open sections .*1 due today/);
+  calendar.click();
+  assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),[ids[0]]);
+  change(date,'2028-02-27');
+  assert.match(preview.textContent,/No matching open sections/);
+  assert.equal(calendar.disabled,true);
+  calendar.click();
+  assert.equal(files.length,4);
+  change(date,'2028-02-29');
+  assert.match(preview.textContent,/Showing 2 of 4 open sections .*1 overdue · 1 due today/);
+  assert.equal(calendar.disabled,false);
+  get('#agenda-clear').click();
+  assert.equal(focus.value,'all');
+  assert.equal(preview.textContent,'');
+});
+
 test('invalid agenda files never leave a partial or previous report available to copy or download', async t => {
   const editor = page(t);
   const {get,w} = editor;

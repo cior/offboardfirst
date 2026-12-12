@@ -6,6 +6,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const byId = (id: string) => document.getElementById(id)!;
   const picker = byId('agenda-files') as HTMLInputElement;
   const date = byId('agenda-date') as HTMLInputElement;
+  const focus = byId('agenda-focus') as HTMLSelectElement;
   const key = byId('agenda-key') as HTMLDetailsElement;
   const names = byId('agenda-names');
   const preview = byId('agenda-preview');
@@ -13,19 +14,21 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const calendar = byId('agenda-calendar') as HTMLButtonElement;
   const status = byId('agenda-status');
   let groups: ReturnType<typeof kit.draftRows>[] = [];
-  let events: ReturnType<typeof kit.agendaDeadlines> = [];
+  let events: ReturnType<typeof kit.agenda>['events'] = [];
   let calendarId = '';
   let generation = 0;
 
   function render() {
     if (!groups.length) return;
     const valid = kit.validDate(date.value);
-    preview.textContent = valid ? kit.agenda(groups, date.value) : '';
+    const view = valid ? kit.agenda(groups, date.value, focus.value) : undefined;
+    events = view?.events ?? [];
+    preview.textContent = view?.text ?? '';
     preview.hidden = copy.disabled = !valid;
     calendar.disabled = !valid || !events.length;
     status.textContent = !valid ? 'Choose a valid meeting date.' : events.length
       ? `Agenda ready to review. Calendar includes ${events.length} event${events.length === 1 ? '' : 's'}.`
-      : 'Agenda ready to review. No open sections have due dates to export.';
+      : 'Agenda ready to review. No open sections have due dates in this view.';
   }
   function clear() {
     generation++;
@@ -41,6 +44,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   function reset() {
     clear();
     date.value = kit.reportDate();
+    focus.value = 'all';
   }
   byId('details').addEventListener('reset', reset);
   byId('agenda-clear').onclick = reset;
@@ -52,6 +56,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     status.textContent = 'Calendar download requested. Import the file in your calendar app.';
   };
   date.oninput = date.onchange = render;
+  focus.onchange = render;
   picker.onchange = async () => {
     const files = Array.from(picker.files ?? []);
     clear();
@@ -74,7 +79,6 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
       }
     }
     groups = rows;
-    events = kit.agendaDeadlines(groups);
     files.forEach((file,i) => {
       const item = document.createElement('li');
       item.textContent = `Draft ${i + 1} · ${file.name}`;

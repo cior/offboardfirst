@@ -156,6 +156,20 @@ test('agenda merges open sections by date and keeps input order for ties without
   assert.equal(result.status,0,result.stderr);
   assert.equal(result.stdout,expected);
   assert.equal(result.stderr,'');
+  assert.equal(agenda(...args,'--focus','all').stdout,expected);
+  const rows = expected.split('\n').slice(2,-1);
+  assert.equal(agenda(...args,'--focus','due').stdout,[
+    'Handoff agenda · 2028-02-29 · Overdue or due today',
+    '3 drafts · Showing 3 of 5 open sections · 1 overdue · 2 due today · 0 undated',
+    ...rows.slice(0,3),'',
+  ].join('\n'));
+  assert.equal(agenda(...args,'--focus','gaps').stdout,[
+    'Handoff agenda · 2028-02-29 · Missing owner or date',
+    '3 drafts · Showing 4 of 5 open sections · 1 overdue · 1 due today · 1 undated',
+    rows[0],...rows.slice(2),'',
+  ].join('\n'));
+  const none = run('agenda',...args,'--focus','due','--as-of','2028-02-27');
+  assert.match(none.stdout,/Showing 0 of 5 open sections .*\nNo matching open sections\n$/);
   const out = join(dir,'agenda.txt');
   assert.equal(agenda(...args,'--out',out).status,0);
   assert.equal(agenda(...args.slice(2,4),'--out',out).status,2);
@@ -185,6 +199,8 @@ test('agenda rejects repeated files, invalid dates and bad later drafts without 
   reject(/Repeated file for Draft 2/,...input,'--draft',alias);
   reject(/Could not read Draft 2/,...input,'--draft',bad);
   reject(/YYYY-MM-DD/,...input,'--as-of','2027-02-29');
+  reject(/--focus/,...input,'--focus','private-invalid');
+  reject(/Duplicate option/,...input,'--focus','due','--focus','gaps');
   reject(/Duplicate option/,...input,'--as-of','2028-01-01','--as-of','2028-01-02');
   assert.equal(run('status',...input,...input).status,2);
 });
@@ -217,6 +233,16 @@ test('calendar keeps matching deadlines distinct and omits undated, completed an
   ]);
   assert.equal(save().status,2);
   assert.equal(readFileSync(out,'utf8'),text);
+  for (const [focus,extra,expected] of [
+    ['due',['--as-of','2028-02-28'],['Draft 2: Repository & asset transfer']],
+    ['gaps',[],['Draft 2: Repository & asset transfer','Draft 2: DNS\\, hosting & billing ownership']],
+  ]) {
+    const output = join(dir,focus + '.ics');
+    const filtered = run('calendar','--draft',a,'--draft',b,'--focus',focus,...extra,'--out',output);
+    assert.equal(filtered.status,0,filtered.stderr);
+    const summaries = readFileSync(output,'utf8').split('\r\n').filter(line => line.startsWith('SUMMARY:'));
+    assert.deepEqual(summaries,expected.map(title => 'SUMMARY:' + title));
+  }
 });
 
 test('calendar requires a new output and a complete, valid selection with dated work', t => {
@@ -242,7 +268,10 @@ test('calendar requires a new output and a complete, valid selection with dated 
   writeFileSync(b,'Private text');
   reject(/Repeated file for Draft 2/,...input,...input,...output);
   reject(/Could not read Draft 2/,...input,'--draft',b,...output);
-  reject(/Unsupported option/,...input,'--as-of','2028-03-01',...output);
+  reject(/only with --focus due/,...input,'--as-of','2028-03-01',...output);
+  reject(/--focus/,...input,'--focus','private-invalid',...output);
+  reject(/YYYY-MM-DD/,...input,'--focus','due','--as-of','2028-02-30',...output);
+  reject(/No open sections with due dates/,...input,'--focus','due','--as-of','2028-02-28',...output);
 });
 
 test('compare rejects missing, incompatible and altered drafts before writing a report', t => {

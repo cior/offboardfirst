@@ -103,7 +103,7 @@ In the offline page, open **Plan a meeting across saved drafts** below **Client 
 
 Expand **Show filenames (private)** to match each draft number to its file. The browser determines the file order. Close that list before sharing your screen. **Copy agenda** copies only the report, even with the list open. Change the meeting date to see which deadlines will be overdue without reloading the files.
 
-Selecting new files replaces the agenda. If any file fails validation, the page clears the whole report. **Clear agenda** removes the report and filenames and resets the meeting date to today. **Reset all** also clears the agenda.
+Selecting new files replaces the agenda. If any file fails validation, the page clears the whole report. **Clear agenda** removes the report and filenames, resets the meeting date to today and restores **All open sections**. **Reset all** also clears the agenda.
 
 For the same report in the terminal, give each file its own `--draft` flag.
 
@@ -122,6 +122,23 @@ Handoff agenda · 2028-02-29
 Draft numbers follow the order of the files on the command line. Here, **Draft 2** is `app.json` even though its deadline comes first. The agenda omits filenames, names, notes and task wording. It counts sections with unchecked tasks or open items. Ties follow input order, with undated work last.
 
 Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file. An invalid draft or the same file listed twice stops the entire report. Separate copies count separately, so choose only the latest snapshot of each project.
+
+### Focus the meeting on deadlines or missing assignments
+
+Under **Include in agenda and calendar**, choose which open sections to discuss. The copied agenda shows the filter and how many sections match. Draft numbers stay the same across views.
+
+| Offline page | CLI flag | Sections shown |
+| --- | --- | --- |
+| All open sections | `--focus all` (default) | Every open section |
+| Due by meeting date | `--focus due` | Overdue or due on the meeting date |
+| Missing owner or date | `--focus gaps` | Missing either field or both, including future deadlines without owners |
+
+For example, in the agenda above, the deadline view shows the first two sections. The missing owner or date view shows the first and last sections.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --focus due --as-of 2028-02-29
+node dist/cli.js agenda --draft site.json --draft app.json --focus gaps
+```
 
 ### See what changed since the last handoff meeting
 
@@ -168,7 +185,7 @@ The export is a snapshot. Change or remove imported events in your calendar app 
 
 ### Combine deadlines from saved drafts
 
-Under **Plan a meeting across saved drafts**, choose the latest draft for each project. Review the agenda and choose **Download agenda calendar (.ics)**. The file includes one all-day event for each dated open section, including overdue work. The meeting date changes the agenda labels only. Your current checklist stays separate.
+Under **Plan a meeting across saved drafts**, choose the latest draft for each project. Review the agenda and choose **Download agenda calendar (.ics)**. The file includes one all-day event for each dated section in the current view. Changing the meeting date changes which events qualify in **Due by meeting date**. Your current checklist stays separate.
 
 Event titles use the agenda's draft numbers, such as `Draft 2: Repository & asset transfer`. Check **Show filenames (private)** to match numbers to projects. Filenames, client details, owners, notes and task wording stay out of the calendar.
 
@@ -176,9 +193,12 @@ To create the same kind of calendar from the command line, pass the drafts in th
 
 ```sh
 node dist/cli.js calendar --draft site.json --draft app.json --out deadlines.ics
+node dist/cli.js calendar --draft site.json --draft app.json --focus due --as-of 2028-02-29 --out due.ics
 ```
 
-The command requires a new output file. If a draft is invalid, a file is repeated or no open section has a due date, it writes nothing. Each command run or new file selection creates fresh event IDs. Import the snapshot only once to avoid duplicates.
+The calendar command accepts `--as-of` only with `--focus due`. The cutoff defaults to today. With `--focus gaps`, only dated sections missing an owner become events. Use the text agenda to see undated work.
+
+The command requires a new output file. If a draft is invalid, a file is repeated or no matching section has a due date, it writes nothing. Each command run or new file selection creates fresh event IDs. Import the snapshot only once to avoid duplicates.
 
 ## Command line
 
