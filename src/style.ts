@@ -52,6 +52,10 @@ article>details:not(#overview) { border-top:1px solid var(--line); margin-top:18
 #work-empty,#dates-empty { margin:14px 0 }
 #move-dates { margin-bottom:16px; font-size:14px }
 #move-dates label { display:block; margin:12px 0 }
+#move-dates fieldset { min-width:0; margin:12px 0; padding:0; border:0 }
+#move-dates legend { padding:0; font-weight:600 }
+#move-choices label { display:flex; gap:8px; margin:8px 0; cursor:pointer }
+#date-review:has(#move-dates[open]) #dates { display:none }
 #move-preview:empty { display:none }
 article [role=status]:not(:empty) { margin-top:6px }
 .follow-up { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); column-gap:12px }

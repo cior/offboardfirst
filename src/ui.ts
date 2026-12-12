@@ -26,6 +26,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const downloadDates = byId('download-dates') as HTMLButtonElement;
   const dateStatus = byId('date-status');
   const move = byId('move-dates') as HTMLDetailsElement;
+  const moveChoices = byId('move-choices');
+  const moveFrom = byId('move-from');
   const firstDue = byId('first-due') as HTMLInputElement;
   const proposal = byId('move-preview');
   const applyMove = byId('apply-move') as HTMLButtonElement;
@@ -77,19 +79,45 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   }
 
   function resetMove() {
+    moveChoices.replaceChildren();
+    moveFrom.textContent = '';
     firstDue.value = proposal.textContent = '';
     applyMove.disabled = true;
     move.open = false;
   }
 
   function reviewMove(events: ReturnType<typeof kit.deadlines>) {
-    const first = events[0];
-    move.hidden = !first;
-    if (!first) return;
-    byId('move-from').textContent = first.due;
+    move.hidden = !events.length;
+    if (!events.length) return;
+    // Keep the selection across unrelated edits and exports until the deadline list changes.
+    if (!moveChoices.childElementCount) {
+      for (const {index,summary,due} of events) {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.autocomplete = 'off';
+        box.value = String(index);
+        box.checked = true;
+        label.append(box, `${due} · ${summary}`);
+        moveChoices.append(label);
+      }
+    }
     const previewMove = () => {
       applyMove.disabled = true;
       proposal.textContent = '';
+      const boxes = moveChoices.querySelectorAll<HTMLInputElement>('input:checked');
+      const selected = new Set(Array.from(boxes, box => Number(box.value)));
+      const moving = events.filter(event => selected.has(event.index));
+      const first = moving[0];
+      const from = first?.due ?? '';
+      // A different starting date would give the same target a different meaning.
+      if (moveFrom.textContent !== from) firstDue.value = '';
+      moveFrom.textContent = from;
+      firstDue.disabled = !first;
+      if (!first) {
+        proposal.textContent = 'Select at least one deadline to move.';
+        return;
+      }
       if (panel.querySelector('input[type=date]:invalid')) {
         proposal.textContent = 'Complete or clear invalid due dates before moving deadlines.';
         return;
@@ -100,7 +128,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       }
       // ISO date-only strings parse at UTC midnight, so daylight saving cannot change the spacing.
       const offset = Date.parse(firstDue.value) - Date.parse(first.due);
-      const changes = events.map(({index,summary,due}) => ({
+      const changes = moving.map(({index,summary,due}) => ({
         index, summary, due, next:new Date(Date.parse(due) + offset).toISOString().split('T')[0]!,
       }));
       if (changes.some(({next}) => !kit.validDate(next))) {
@@ -111,7 +139,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       applyMove.disabled = false;
       return changes;
     };
-    firstDue.oninput = firstDue.onchange = event => {
+    move.oninput = move.onchange = event => {
       event.stopPropagation();
       dateStatus.textContent = '';
       previewMove();
@@ -132,6 +160,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   }
   byId('cancel-move').onclick = () => {
     resetMove();
+    refresh();
     move.querySelector('summary')!.focus();
   };
 
@@ -475,13 +504,15 @@ export function buildUi() {
 <pre id="dates" hidden></pre>
 <details id="move-dates" hidden>
 <summary>Move open due dates together</summary>
-<small>Shift the dates above by the same number of calendar days, including weekends. This covers all owners. Completed sections and blank dates stay unchanged.</small>
-<label>Move the earliest deadline (<span id="move-from"></span>) to
+<small>Uncheck any deadlines that must stay fixed. Selected dates move by the same number of calendar days, including weekends.</small>
+<fieldset><legend>Deadlines to move across all owners</legend><div id="move-choices"></div></fieldset>
+<label>Move the earliest selected deadline <span id="move-from"></span> to
 <input id="first-due" type="date" min="0001-01-01" max="9999-12-31" autocomplete="off"></label>
 <pre id="move-preview" aria-live="polite"></pre>
 <div class="actions"><button id="apply-move" disabled>Apply new dates</button><button id="cancel-move">Cancel</button></div>
 </details>
 <button id="download-dates" disabled>Download calendar (.ics)</button>
+<small>The calendar includes all open deadlines. Apply any changes before downloading.</small>
 <div role="status" id="date-status"></div>
 </details>
 </article>

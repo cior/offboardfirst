@@ -250,11 +250,13 @@ The export is a snapshot. Change or remove imported events in your calendar app 
 
 ### Move deadlines when a handoff slips
 
-Under **Move or export due dates**, choose **Move open due dates together**. Pick a new date for the earliest deadline. Review each old and new date, then choose **Apply new dates** or **Cancel**. Save a draft to keep the changes.
+Under **Move or export due dates**, choose **Move open due dates together**. All open deadlines start selected, even if you filtered the open work list by owner. Uncheck any dates that must stay fixed. Pick a new date for the earliest selected deadline, review the changes and choose **Apply new dates** or **Cancel**. Save a draft to keep the changes.
 
-Moving a Friday deadline to Monday also moves the following Tuesday to Friday. The page counts calendar days, including weekends, and keeps deadlines that fall together on the same day. You can also move dates earlier.
+For example, suppose both the file transfer and a billing renewal are due Friday. Uncheck billing and move the transfer to Monday. The renewal stays on Friday. A selected support deadline on the following Tuesday moves to Friday. The page counts calendar days, including weekends. You can also move dates earlier.
 
-The change covers all owners, even if you filtered the open work list. Completed sections and blank dates stay as they were. A section with an open item still moves even if all its checks are confirmed. Saved files, the meeting agenda and previously imported calendar events stay unchanged.
+If your selection changes the earliest date, pick the new date again. Each move starts with all open deadlines selected. Completed sections and blank dates stay as they were. A section with an open item still counts as open even if all its checks are confirmed.
+
+The calendar download includes every open deadline, including those you left in place. Apply the move before downloading to get the new dates. Saved files, the meeting agenda and previously imported calendar events stay unchanged.
 
 ### Combine deadlines from saved drafts
 

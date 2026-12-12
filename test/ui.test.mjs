@@ -677,6 +677,80 @@ test('moving open dates previews all owners and updates only dated open sections
   assert.deepEqual(JSON.parse(await files[2].text),expected);
 });
 
+test('a fixed deadline stays in the calendar and draft when other sections move', async t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const files = captureDownloads(w);
+  enter('due','2028-03-02');
+  enter('due','2028-02-27',1);
+  enter('due','2028-02-28',2);
+  get('#draft-save').click();
+  const original = JSON.parse(await files[0].text);
+  get('#meeting-start').click();
+  await openDraft(editor,JSON.stringify(original));
+  proposeMove(editor,'2028-02-29');
+  const billing = get('#move-choices input');
+  assert.match(billing.parentElement.textContent,/2028-02-27.*billing/);
+  billing.click();
+  assert.equal(get('#move-from').textContent,'2028-02-28');
+  assert.equal(get('#first-due').value,'');
+  assert.equal(get('#apply-move').disabled,true);
+  proposeMove(editor,'2028-02-29');
+  const preview = get('#move-preview').textContent;
+  assert.doesNotMatch(preview,/billing/);
+  assert.match(preview,/2028-03-02 → 2028-03-03/);
+  assert.equal(get('#draft-review').hidden,false);
+  assertUnsaved(editor,false);
+  get('#download-dates').click();
+  assert.deepEqual((await files[1].text).match(/^DTSTART.+$/gm),
+    ['DTSTART;VALUE=DATE:20280227','DTSTART;VALUE=DATE:20280228','DTSTART;VALUE=DATE:20280302']);
+  assert.equal(get('#move-preview').textContent,preview);
+  get('#apply-move').click();
+  assertUnsaved(editor,true);
+  assert.equal(get('#draft-review').hidden,true);
+  assert.doesNotMatch(get('#meeting-report').textContent,/billing/);
+  get('#download-dates').click();
+  assert.deepEqual((await files[2].text).match(/^DTSTART.+$/gm),
+    ['DTSTART;VALUE=DATE:20280227','DTSTART;VALUE=DATE:20280229','DTSTART;VALUE=DATE:20280303']);
+  get('#draft-save').click();
+  original.sections[0].due = '2028-03-03';
+  original.sections[2].due = '2028-02-29';
+  assert.deepEqual(JSON.parse(await files[3].text),original);
+});
+
+test('tied dates can move separately and empty or cancelled selections cannot leak into a new move', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  enter('due','2028-03-01');
+  enter('due','2028-03-01',1);
+  proposeMove(editor,'2028-03-04');
+  const choices = () => [...w.document.querySelectorAll('#move-choices input')];
+  const [transfer,billing] = choices();
+  billing.click();
+  assert.equal(get('#first-due').value,'2028-03-04');
+  assert.doesNotMatch(get('#move-preview').textContent,/billing/);
+  transfer.click();
+  assert.equal(get('#first-due').disabled,true);
+  assert.equal(get('#apply-move').disabled,true);
+  assert.match(get('#move-preview').textContent,/at least one/i);
+  billing.click();
+  assert.equal(get('#first-due').disabled,false);
+  assert.equal(get('#first-due').value,'');
+  get('#cancel-move').click();
+  assert.equal(choices().filter(box => box.checked).length,2);
+  proposeMove(editor,'2028-03-04');
+  choices()[0].click();
+  get('#apply-move').click();
+  assert.deepEqual([...w.document.querySelectorAll('[name=due]')].map(input => input.value),
+    ['2028-03-01','2028-03-04','','']);
+  assert.equal(choices().filter(box => box.checked).length,2);
+  choices()[0].click();
+  enter('due','',1);
+  assert.equal(choices().length,1);
+  assert.equal(choices()[0].checked,true);
+  assert.equal(get('#first-due').value,'');
+});
+
 test('moving dates earlier preserves ties and day gaps across daylight saving and year boundaries', t => {
   const editor = page(t);
   const {get,enter,w} = editor;
