@@ -190,18 +190,28 @@ export function createKit() {
     if (!validDate(today)) throw new Error('Expected a valid date in YYYY-MM-DD format.');
     return today;
   }
-  function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], today: string) {
+  function checkedItems(draft: Draft) {
+    const checked = new Set<string>();
+    draft.sections.forEach(({items},i) => items.forEach((item,j) => {
+      if (item.checked) checked.add(`${i}-${j}`);
+    }));
+    return checked;
+  }
+
+  function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
     // Only fixed labels, counts and valid dates belong in the shared update.
     return openSections(key, checked, followUps).map(({title, remaining, owner, action, due}) => {
       const date = validDate(due) ? due : '';
-      const timing = !date ? 'Needs date' : date < today ? `Overdue (${date})` :
-        date === today ? 'Due today' : `Due ${date}`;
-      const parts = [timing, title];
+      const parts = [title];
       if (remaining.length) parts.push(`${remaining.length} unchecked`);
       if (action) parts.push('Open items');
       if (!owner) parts.push('Needs owner');
       return {date, text: parts.join(' · ')};
     });
+  }
+  function timing(date: string, today: string) {
+    return !date ? 'Needs date' : date < today ? `Overdue (${date})` :
+      date === today ? 'Due today' : `Due ${date}`;
   }
   function byDeadline(a: {date:string}, b: {date:string}) {
     return Number(!a.date) - Number(!b.date) || a.date.localeCompare(b.date);
@@ -210,10 +220,29 @@ export function createKit() {
     const today = reportDate(now);
     const total = sections(key).reduce((sum, group) => sum + group.items.length, 0);
     const lines = [`Handoff status · ${today}`, `${checked.size} of ${total} checks confirmed`];
-    const rows = statusRows(key, checked, followUps, today).sort(byDeadline);
+    const rows = statusRows(key, checked, followUps).sort(byDeadline);
     if (!rows.length) lines.push('No open work');
-    return [...lines, ...rows.map(row => '- ' + row.text)].join('\n');
+    return [...lines, ...rows.map(row => `- ${timing(row.date, today)} · ${row.text}`)].join('\n');
   }
+  function draftRows(draft: Draft) {
+    return statusRows(draft.preset, checkedItems(draft), draft.sections);
+  }
+  function agenda(groups: ReturnType<typeof draftRows>[], today: string) {
+    const rows = groups.flatMap((group,i) => group.map(({date,text}) => ({
+      date, text:`- Draft ${i + 1} · ${timing(date, today)} · ${text}`,
+    }))).sort(byDeadline);
+    const overdue = rows.filter(row => row.date && row.date < today).length;
+    const dueToday = rows.filter(row => row.date === today).length;
+    const undated = rows.filter(row => !row.date).length;
+    const lines = [
+      `Handoff agenda · ${today}`,
+      `${groups.length} draft${groups.length === 1 ? '' : 's'} · ${rows.length} open section${rows.length === 1 ? '' : 's'}` +
+        ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`,
+    ];
+    if (!rows.length) lines.push('No open work');
+    return [...lines, ...rows.map(row => row.text)].join('\n');
+  }
+
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
     // Only fixed section titles and validated dates cross into the calendar.
     return openSections(key, checked, followUps).flatMap(({index, title, due}) => {
@@ -279,6 +308,6 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, statusRows, byDeadline, statusUpdate,
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, draftRows, agenda, statusUpdate,
     draftLimit, draftFields, parseDraft, draftChanges, deadlines, calendar, message, bundle, audit};
 }

@@ -879,3 +879,131 @@ test('save refuses dates and file sizes that could not be reopened', t => {
   assert.match(get('#draft-status').textContent,/exceeds 1 MiB/);
   assert.equal(files.length,0);
 });
+
+// jsdom lacks File.arrayBuffer and TextDecoder. Supply the same bytes a browser would read.
+function agendaPicker({get,w}) {
+  w.TextDecoder = TextDecoder;
+  const picker = get('#agenda-files');
+  assert.equal(picker.multiple,true);
+  return (...files) => {
+    Object.defineProperty(picker,'files',{configurable:true,value:files.map((data,i) => {
+      if (typeof data !== 'string') return data;
+      const bytes = new TextEncoder().encode(data);
+      return {name:`private-<b>${i}</b>.json`,size:bytes.length,arrayBuffer:async () => bytes.buffer};
+    })});
+    return picker.onchange();
+  };
+}
+
+test('offline meeting agenda matches the CLI and keeps the filename key out of both copy paths', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill,filterWork} = editor;
+  const choose = agendaPicker(editor);
+  const downloads = captureDownloads(w);
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  fill();
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  enter('action','Private note');
+  enter('owner','Private team');
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  enter('preset','retainer');
+  enter('due','2028-02-28',1);
+  enter('owner','Private group',1);
+  filterWork('Owner · Private group');
+  get('#draft-save').click();
+  const drafts = await Promise.all(downloads.map(file => file.text));
+  const args = drafts.flatMap((text,i) => {
+    const path = join(dir,`draft-${i}.json`);
+    writeFileSync(path,text);
+    return ['--draft',path];
+  });
+  const original = get('#markdown').textContent;
+  await openDraft(editor,drafts[0]);
+  const date = get('#agenda-date'), preview = get('#agenda-preview'), copy = get('#copy-agenda');
+  assert.equal(date.value,createKit().reportDate());
+  assert.equal(copy.disabled,true);
+  await choose(...drafts);
+  assert.equal(get('#agenda-key').open,false);
+  assert.equal(get('#agenda-names li').textContent,'Draft 1 · private-<b>0</b>.json');
+  assert.equal(get('#agenda-names b'),null);
+  get('#agenda-key').open = true;
+  for (const day of ['2028-02-29','2028-03-01']) {
+    date.value = day;
+    date.dispatchEvent(new w.Event('input',{bubbles:true}));
+    const result = spawnSync(process.execPath,['dist/cli.js','agenda',...args,'--as-of',day],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+    assert.equal(preview.textContent + '\n',result.stdout);
+    assert.doesNotMatch(preview.textContent,/Private|Acme|Northwind|Site refresh|licensed media|final report/i);
+  }
+  assert.match(preview.textContent,/2 overdue.*\n- Draft 2 .*\n- Draft 1 .*Open items/);
+  copy.click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text => copied.push(text)}});
+  await copy.onclick();
+  assert.deepEqual(copied,[preview.textContent]);
+  assert.equal(get('#agenda-status').textContent,'Agenda copied.');
+  date.value = '';
+  date.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(preview.textContent,'');
+  assert.equal(copy.disabled,true);
+  date.value = '2028-02-29';
+  date.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.match(preview.textContent,/1 overdue · 1 due today/);
+  assert.equal(get('#draft-replace').disabled,false);
+  assert.equal(get('#markdown').textContent,original);
+  assert.equal(get('#work-owner').value,'owner:Private group');
+  get('#clear').click();
+  assert.equal(get('#agenda-names').textContent,'');
+  assert.equal(preview.textContent,'');
+  assert.equal(copy.disabled,true);
+});
+
+test('invalid agenda files never leave a partial or previous report available to copy', async t => {
+  const editor = page(t);
+  const {get,w} = editor;
+  const choose = agendaPicker(editor);
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  const good = await files[0].text;
+  const malformed = new TextEncoder().encode(good.replace('"client": ""','"client": "~"'));
+  malformed[malformed.indexOf(126)] = 255;
+  let readOversize = false;
+  for (const bad of ['Private note',good.replace('Hand over','Private edit'),
+    {size:malformed.length,arrayBuffer:async () => malformed.buffer},
+    {size:1048577,arrayBuffer:() => { readOversize = true; }},
+    {size:10,arrayBuffer:async () => { throw new Error('Private path'); }}]) {
+    await choose(good);
+    assert.equal(get('#copy-agenda').disabled,false);
+    await choose(good,bad);
+    assert.match(get('#agenda-status').textContent,/Could not read Draft 2/);
+    assert.doesNotMatch(get('#agenda').textContent,/Private note|Private path|private-</);
+    assert.equal(get('#agenda-preview').textContent,'');
+    assert.equal(get('#agenda-key').hidden,true);
+    assert.equal(get('#copy-agenda').disabled,true);
+  }
+  assert.equal(readOversize,false);
+});
+
+test('late agenda reads cannot undo clear, reset or a newer selection', async t => {
+  const editor = page(t);
+  const {get,w} = editor;
+  const choose = agendaPicker(editor);
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  const good = await files[0].text;
+  for (const reset of ['#agenda-clear','#clear',null]) {
+    let finish;
+    const pending = choose({name:'old.json',size:good.length,arrayBuffer:() => new Promise(resolve => finish = resolve)});
+    if (reset) get(reset).click();
+    else await choose(good,good);
+    finish(new TextEncoder().encode(good).buffer);
+    await pending;
+    assert.doesNotMatch(get('#agenda-names').textContent,/old.json/);
+    assert.equal(get('#copy-agenda').disabled,Boolean(reset));
+    if (reset) assert.equal(get('#agenda-preview').textContent,'');
+    else assert.match(get('#agenda-preview').textContent,/2 drafts/);
+  }
+});

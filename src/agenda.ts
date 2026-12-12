@@ -1,0 +1,71 @@
+import type {createKit} from './core.js';
+
+// Embedded in the offline page. Keep only report rows and a separate, private filename key.
+export function bindAgenda(kit: ReturnType<typeof createKit>) {
+  const byId = (id: string) => document.getElementById(id)!;
+  const picker = byId('agenda-files') as HTMLInputElement;
+  const date = byId('agenda-date') as HTMLInputElement;
+  const key = byId('agenda-key') as HTMLDetailsElement;
+  const names = byId('agenda-names');
+  const preview = byId('agenda-preview');
+  const copy = byId('copy-agenda') as HTMLButtonElement;
+  const status = byId('agenda-status');
+  let groups: ReturnType<typeof kit.draftRows>[] = [];
+  let generation = 0;
+
+  function render() {
+    if (!groups.length) return;
+    const valid = kit.validDate(date.value);
+    preview.textContent = valid ? kit.agenda(groups, date.value) : '';
+    preview.hidden = copy.disabled = !valid;
+    status.textContent = valid ? 'Agenda ready to review.' : 'Choose a valid meeting date.';
+  }
+  function clear() {
+    generation++;
+    groups = [];
+    picker.value = '';
+    key.open = false;
+    names.replaceChildren();
+    preview.textContent = status.textContent = '';
+    key.hidden = preview.hidden = copy.disabled = true;
+  }
+  function reset() {
+    clear();
+    date.value = kit.reportDate();
+  }
+  byId('details').addEventListener('reset', reset);
+  byId('agenda-clear').onclick = reset;
+  byId('agenda-open').onclick = () => picker.click();
+  date.oninput = date.onchange = render;
+  picker.onchange = async () => {
+    const files = Array.from(picker.files ?? []);
+    clear();
+    if (!files.length) return;
+    const ticket = generation;
+    const rows = [];
+    status.textContent = 'Reading drafts…';
+    for (const [i,file] of files.entries()) {
+      try {
+        if (file.size > kit.draftLimit) throw new Error();
+        const bytes = await file.arrayBuffer();
+        if (ticket !== generation) return;
+        const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+        rows.push(kit.draftRows(kit.parseDraft(text)));
+      } catch {
+        if (ticket === generation) {
+          status.textContent = `Could not read Draft ${i + 1}. Choose matching Offboardfirst JSON files of 1 MiB or less each.`;
+        }
+        return;
+      }
+    }
+    groups = rows;
+    files.forEach((file,i) => {
+      const item = document.createElement('li');
+      item.textContent = `Draft ${i + 1} · ${file.name}`;
+      names.append(item);
+    });
+    key.hidden = false;
+    render();
+  };
+  reset();
+}

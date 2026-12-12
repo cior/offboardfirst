@@ -1,8 +1,9 @@
 import {createKit} from './core.js';
+import {bindAgenda} from './agenda.js';
 import {bindDraft} from './draft.js';
 import {style} from './style.js';
 
-function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) {
+function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, setupAgenda: typeof bindAgenda) {
   const byId = (id: string) => document.getElementById(id)!;
   const form = byId('details') as HTMLFormElement;
   const value = (name: string) => (form.elements.namedItem(name) as HTMLInputElement).value.trim();
@@ -168,25 +169,29 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) 
     return events;
   }
   form.addEventListener('submit', event => event.preventDefault());
-  document.addEventListener('input', refresh);
-  document.addEventListener('change', refresh);
+  const editor = byId('editor');
+  editor.addEventListener('input', refresh);
+  editor.addEventListener('change', refresh);
   byId('clear').onclick = () => {
     form.reset();
     activePreset = '';
     refresh();
     (form.elements.namedItem('client') as HTMLInputElement).focus();
   };
+  const agendaPreview = byId('agenda-preview');
   function bindCopy(button: HTMLElement, target: HTMLElement, success: string, feedback = status) {
     button.onclick = async () => {
-      refresh();
+      if (target !== agendaPreview) refresh();
+      feedback.textContent = '';
       const text = target === preview ? preview.value : target.textContent;
       if (!text) return;
       const atClick = revision;
+      const current = () => revision === atClick && (target === preview || target.textContent === text);
       try {
         await navigator.clipboard.writeText(text);
-        if (revision === atClick) feedback.textContent = success;
+        if (current()) feedback.textContent = success;
       } catch {
-        if (revision !== atClick) return;
+        if (!current()) return;
         if (target === preview) {
           preview.focus();
           preview.select();
@@ -201,6 +206,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft) 
       }
     };
   }
+  setupAgenda(kit);
+  bindCopy(byId('copy-agenda'), agendaPreview, 'Agenda copied.', byId('agenda-status'));
   bindCopy(byId('copy-update'), update, 'Status update copied.', updateStatus);
   bindCopy(copyWork, work, 'Open work copied.', workStatus);
   bindCopy(document.querySelector('[data-copy="bundle"]')!, byId('markdown'), 'Markdown copied.');
@@ -250,7 +257,7 @@ export function buildUi() {
 <div class="intro"><p class="eyebrow">PROJECT CLOSEOUT</p>
 <h1>Hand over the project.</h1>
 <p>Confirm the transfer with your client, then export a handoff they can keep.</p></div>
-<div class="layout">
+<div id="editor" class="layout">
 <div class="sidebar">
 <form id="details" autocomplete="off">
 <div class="row"><h2>Project details</h2><button id="clear" type="button">Reset all</button></div>
@@ -344,8 +351,23 @@ export function buildUi() {
 <div role="status" id="status"></div>
 <details id="source"><summary>Review Markdown</summary><pre id="markdown"></pre></details>
 </section>
+<details id="agenda">
+<summary>Plan a meeting across saved drafts</summary>
+<small>Choose one JSON draft per project. Only saved files count. Your current checklist stays unchanged.</small>
+<div class="actions">
+<label>Meeting date <input id="agenda-date" type="date" max="9999-12-31" autocomplete="off" required></label>
+<button id="agenda-open">Choose drafts…</button>
+<input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>
+<button id="agenda-clear">Clear agenda</button>
+</div>
+<details id="agenda-key" hidden><summary>Show filenames (private)</summary><ul id="agenda-names"></ul></details>
+<pre id="agenda-preview" hidden></pre>
+<small>Review the dates and section titles before sharing. The copied agenda omits filenames, names, notes and task wording.</small>
+<button id="copy-agenda" disabled>Copy agenda</button>
+<div role="status" id="agenda-status"></div>
+</details>
 <footer id="note"></footer>
 </main>
-<script>(${mount.toString()})((${createKit.toString()})(), ${bindDraft.toString()});</script>
+<script>(${mount.toString()})((${createKit.toString()})(), ${bindDraft.toString()}, ${bindAgenda.toString()});</script>
 </body></html>\n`;
 }

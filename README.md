@@ -73,7 +73,13 @@ The reporting date defaults to your local day. It changes how deadlines are labe
 
 ### Plan a meeting across projects
 
-Use `agenda` with one saved draft per project. Give each file its own `--draft` flag. You can mix websites, web apps and retainers.
+In the offline page, open **Plan a meeting across saved drafts** below **Client handoff**. Choose a meeting date and use **Choose drafts…** to select the latest JSON file for each project together. You can mix websites, web apps and retainers. The agenda uses only the selected files and leaves your current checklist untouched.
+
+Expand **Show filenames (private)** to match each draft number to its file. The browser determines the file order. Close that list before sharing your screen. **Copy agenda** copies only the report, even with the list open. Change the meeting date to see which deadlines will be overdue without reloading the files.
+
+Selecting new files replaces the agenda. If any file fails validation, the page clears the whole report. **Clear agenda** removes the report and filenames and resets the meeting date to today. **Reset all** also clears the agenda.
+
+For the same report in the terminal, give each file its own `--draft` flag.
 
 ```sh
 node dist/cli.js agenda --draft site.json --draft app.json --as-of 2028-02-29

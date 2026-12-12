@@ -14,7 +14,7 @@ i { background:#bcf2c7; display:inline-block; border-radius:8px; color:var(--ink
 .eyebrow { letter-spacing:1.8px; color:var(--teal) }
 h1 { font:normal clamp(36px,6vw,64px)/1.1 Georgia,serif; letter-spacing:-.045em; color:var(--ink); margin:8px 0 12px }
 .layout { display:grid; grid-template-columns:minmax(280px, .9fr) minmax(0,1.6fr); gap:22px }
-form,article,#outputs,#draft { background:var(--paper); padding:clamp(18px,3vw,30px); border:1px solid var(--line); border-radius:16px }
+form,article,#outputs,#draft,#agenda { background:var(--paper); padding:clamp(18px,3vw,30px); border:1px solid var(--line); border-radius:16px }
 #draft { margin-top:14px; overflow-wrap:anywhere }
 #draft .actions,#draft-status:not(:empty),#draft-summary { margin-top:12px }
 #draft-status { font-size:14px }
@@ -51,7 +51,11 @@ article [role=status]:not(:empty) { margin-top:6px }
 .follow-up label:last-child { grid-column:1/-1 }
 input[type=checkbox] { flex:none; width:18px; height:18px; margin:3px 0 0; accent-color:var(--teal) }
 input:checked+span { color:var(--sub); text-decoration:line-through }
-#outputs { margin-top:22px }
+#outputs,#agenda { margin-top:22px }
+#agenda .actions,#agenda-key,#copy-agenda { margin-top:14px }
+#agenda-date { padding:8px; border:1px solid #b6c4bd; border-radius:7px }
+#agenda-names { overflow-wrap:anywhere }
+#agenda-status { margin-top:6px; font-size:14px }
 #hint { color:var(--sub); margin-top:10px }
 textarea { resize:vertical; min-height:250px; padding:18px; margin:16px 0; line-height:1.55 }
 .actions { justify-content:flex-start }

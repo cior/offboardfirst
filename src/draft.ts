@@ -78,7 +78,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   }
   // An edit or reset also invalidates a read still in flight.
   for (const event of ['input','change']) {
-    document.addEventListener(event, e => { if (e.target !== picker) clearReview(); });
+    byId('editor').addEventListener(event, e => { if (e.target !== picker) clearReview(); });
   }
   form.addEventListener('reset', () => clearReview());
   byId('draft-save').onclick = () => {

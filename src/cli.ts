@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {readFileSync, statSync, writeFileSync} from 'node:fs';
-import {createKit, type Draft} from './core.js';
+import {createKit} from './core.js';
 import {buildUi} from './ui.js';
 
 const help = `offboardfirst — offline project handoffs
@@ -52,35 +52,6 @@ function readDraft(path: string, kit: ReturnType<typeof createKit>, label = 'dra
   }
 }
 
-function checkedItems(draft: Draft) {
-  const checked = new Set<string>();
-  draft.sections.forEach(({items},i) => items.forEach((item,j) => {
-    if (item.checked) checked.add(`${i}-${j}`);
-  }));
-  return checked;
-}
-
-function agenda(paths: string[], kit: ReturnType<typeof createKit>, asOf?: string) {
-  const today = kit.reportDate(asOf);
-  const seen = new Set<string>();
-  const rows = paths.flatMap((path,i) => {
-    const label = `Draft ${i + 1}`;
-    const draft = readDraft(path, kit, label, seen);
-    return kit.statusRows(draft.preset, checkedItems(draft), draft.sections, today)
-      .map(({date,text}) => ({date, text:`- ${label} · ${text}`}));
-  }).sort(kit.byDeadline);
-  const overdue = rows.filter(row => row.date && row.date < today).length;
-  const dueToday = rows.filter(row => row.date === today).length;
-  const undated = rows.filter(row => !row.date).length;
-  const lines = [
-    `Handoff agenda · ${today}`,
-    `${paths.length} draft${paths.length === 1 ? '' : 's'} · ${rows.length} open section${rows.length === 1 ? '' : 's'}` +
-      ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`,
-  ];
-  if (!rows.length) lines.push('No open work');
-  return [...lines, ...rows.map(row => row.text)].join('\n') + '\n';
-}
-
 function main([command, ...args]: string[]) {
   if (!command || command === '--help' || command === '-h') return console.log(help);
   if (!Object.hasOwn(options, command)) throw new Error('Unknown command. See --help.');
@@ -112,7 +83,10 @@ function main([command, ...args]: string[]) {
   if (command === 'audit') return output(kit.audit());
   if (command === 'agenda') {
     if (!drafts.length) throw new Error('--draft is required.');
-    return output(agenda(drafts, kit, flags.get('as-of')));
+    const today = kit.reportDate(flags.get('as-of'));
+    const seen = new Set<string>();
+    const groups = drafts.map((path,i) => kit.draftRows(readDraft(path, kit, `Draft ${i + 1}`, seen)));
+    return output(kit.agenda(groups, today) + '\n');
   }
   if (command === 'compare') {
     const before = required('before'), after = required('after');
@@ -126,7 +100,7 @@ function main([command, ...args]: string[]) {
   }
   if (command === 'status') {
     const draft = readDraft(required('draft'), kit);
-    return output(kit.statusUpdate(draft.preset, checkedItems(draft), draft.sections, flags.get('as-of')) + '\n');
+    return output(kit.statusUpdate(draft.preset, kit.checkedItems(draft), draft.sections, flags.get('as-of')) + '\n');
   }
   if (command === 'ui') {
     required('out');
