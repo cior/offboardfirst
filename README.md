@@ -23,7 +23,9 @@ Open `offboardfirst.html` in a browser. Once generated, the HTML file works by i
 3. Choose **Add follow-up** under any section to record an owner, a due date and open items. For example, the project lead might still need to confirm a plugin renewal date. Adding a follow-up leaves the checkboxes unchanged.
 4. Open **Review Markdown** before copying or downloading the handoff. The Markdown includes all follow-ups, even when collapsed. Blank fields stay open for confirmation. **Copy message** copies only the client message.
 
-Save a draft before changing the project type, using **Reset all** or closing the page. Each clears the checks and follow-ups.
+Changing the project type keeps project details and the separate meeting agenda. It clears checks, follow-ups and the meeting recap. **Reset all** clears all of them, including the details and agenda.
+
+Before either action clears work, the page asks for confirmation. The prompt counts confirmed checks and sections with follow-ups, including collapsed sections. Choose **Cancel** to keep working. Save a draft to keep your checklist and details, and copy the recap or agenda separately. Closing the page still discards unsaved work without a prompt.
 
 The page uses no remote assets, analytics, cookies or browser storage. It does not autosave. Reset clears the form and checklist. The browser or operating system may keep clipboard history and downloaded files. Keep secrets and recovery codes out of the form.
 

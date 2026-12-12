@@ -12,6 +12,7 @@ function page(t) {
   const html = buildUi();
   const dom = new JSDOM(html,{runScripts:'dangerously',url:'https://offline.invalid/'});
   const w = dom.window;
+  w.confirm = () => true;
   t.after(() => w.close());
   const get = selector => w.document.querySelector(selector);
   const enter = (field,value,section = 0) => {
@@ -345,6 +346,83 @@ test('open items survive completed checks until cleared, with manual copy fallba
   assert.equal(get('#work-empty').hidden,true);
   assert.match(get('#work').textContent,/licensed media/);
 });
+test('cancelling a type switch or reset preserves the full handoff and pending draft', async t => {
+  const editor = page(t);
+  const {get,enter,fill,filterWork,w} = editor;
+  const downloads = captureDownloads(w);
+  get('#draft-save').click();
+  const original = await downloads[0].text;
+  await agendaPicker(editor)(original);
+  fill();
+  get('#meeting-start').click();
+  get('#groups input').click();
+  enter('owner','Sample team',1);
+  enter('action','Sample note',1);
+  enter('due','2028-02-29',3);
+  filterWork('Owner · Sample team');
+  await openDraft(editor,original);
+  const state = () => ['#markdown','#meeting-report','#work','#agenda-preview','#draft-list']
+    .map(selector => get(selector).textContent);
+  const before = state();
+  const prompts = [];
+  w.confirm = message => { prompts.push(message); return false; };
+  enter('preset','webapp');
+  get('[name=preset]').dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(get('[name=preset]').value,'website');
+  assert.deepEqual(state(),before);
+  get('#clear').click();
+  assert.deepEqual(state(),before);
+  assert.equal(get('#groups input').checked,true);
+  assert.equal(get('#work-owner').value,'owner:Sample team');
+  assert.equal(get('#draft-replace').disabled,false);
+  assert.equal(prompts.length,2);
+  assert.match(prompts[0],/Switch to Web app/);
+  assert.doesNotMatch(prompts[0],/Project details|Meeting agenda/);
+  assert.match(prompts[1],/Reset all.*Project details.*Meeting agenda/s);
+  for (const message of prompts) {
+    assert.match(message,/1 confirmed check\b.*2 follow-ups.*Meeting recap/s);
+    assert.doesNotMatch(message,/Sample|Acme|Northwind|2028|private/);
+  }
+  get('#draft-replace').click();
+  assert.equal(get('#progress').value,0);
+  assert.equal(prompts.length,2);
+});
+
+test('only work the action would discard prompts, once per selection', async t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const prompts = [];
+  w.confirm = message => { prompts.push(message); return true; };
+  get('#clear').click();
+  enter('client','Example');
+  enter('preset','retainer');
+  assert.equal(prompts.length,0);
+  assert.equal(get('[name=client]').value,'Example');
+  get('#clear').click();
+  assert.match(prompts[0],/Project details/);
+  get('#meeting-start').click();
+  enter('preset','webapp');
+  assert.match(prompts[1],/Meeting recap/);
+  enter('owner','Team',3);
+  enter('preset','website');
+  get('[name=preset]').dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.match(prompts[2],/1 follow-up\b/);
+  assert.equal(prompts.length,3);
+  get('#groups input').click();
+  get('[name=preset]').value = 'retainer';
+  get('[name=preset]').dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.match(prompts[3],/1 confirmed check/);
+  assert.equal(get('#progress').value,0);
+  const downloads = captureDownloads(w);
+  get('#draft-save').click();
+  await agendaPicker(editor)(await downloads[0].text);
+  enter('preset','website');
+  assert.equal(prompts.length,4);
+  get('#clear').click();
+  assert.match(prompts[4],/Meeting agenda/);
+  assert.equal(get('#agenda-preview').textContent,'');
+});
+
 test('switching types and resetting discard all follow-up fields and owner filters', t => {
   const {get,enter,filterWork,fill,w} = page(t);
   fill();

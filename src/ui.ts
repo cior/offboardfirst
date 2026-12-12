@@ -171,9 +171,38 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   }
   form.addEventListener('submit', event => event.preventDefault());
   const editor = byId('editor');
+  const preset = form.elements.namedItem('preset') as HTMLSelectElement;
+  function confirmClear(reset: boolean) {
+    const losses = [];
+    const checks = panel.querySelectorAll('input:checked').length;
+    const followUps = [...panel.querySelectorAll('details')].filter(section =>
+      [...section.querySelectorAll('input')].some(input => input.value || !input.validity.valid)
+    ).length;
+    if (checks) losses.push(`${checks} confirmed check${checks === 1 ? '' : 's'}`);
+    if (followUps) losses.push(`${followUps} follow-up${followUps === 1 ? '' : 's'}`);
+    if (byId('meeting-start').hidden) losses.push('Meeting recap');
+    if (reset) {
+      if (kit.draftFields.some(name => value(name))) losses.push('Project details');
+      if (!byId('agenda-key').hidden) losses.push('Meeting agenda');
+    }
+    if (!losses.length) return true;
+    const question = reset ? 'Reset all?' : `Switch to ${kit.presets[kit.preset(preset.value)].title}?`;
+    return window.confirm([question, 'You’ll lose these items.', ...losses.map(item => '• ' + item),
+      '', 'Cancel to keep your work.'].join('\n'));
+  }
+  // A select can fire both events. Keep cancelled and duplicate events out of draft review.
+  for (const event of ['input','change']) {
+    preset.addEventListener(event, e => {
+      if (preset.value === activePreset || !confirmClear(false)) {
+        preset.value = activePreset;
+        e.stopPropagation();
+      }
+    });
+  }
   editor.addEventListener('input', refresh);
   editor.addEventListener('change', refresh);
   byId('clear').onclick = () => {
+    if (!confirmClear(true)) return;
     form.reset();
     activePreset = '';
     refresh();
