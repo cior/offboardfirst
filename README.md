@@ -227,6 +227,19 @@ Under **Review and copy open work**, choose the team, set **Copy format** to **M
 
 Owners and notes are included, so check who can see the ticket. The ticket and the offline page don't sync. Choose **Plain text** to switch back.
 
+### Export open work from a saved draft
+
+Use `work` to prepare a ticket for one team or find tasks that still need an owner. You can export before entering client or agency names.
+
+```sh
+node dist/cli.js work --draft handoff.json --owner "Design team" --format markdown --out design.md
+node dist/cli.js work --draft handoff.json --unassigned --out unassigned.txt
+```
+
+The first command saves a Markdown checklist for **Design team**. The second saves plain text for sections without an owner. Owner names are case-sensitive and ignore spaces at either end. Without either filter, the file includes all open work, regardless of the filter used when saving the draft.
+
+Review the file before sharing. It includes owners, dates and open items for the selected sections. Use a new output filename. If nothing matches, the command exits with code 2 and writes nothing. To share progress without names or notes, use `status`.
+
 ## Put due dates on your calendar
 
 Set a **Due date** under **Add follow-up**, then open **Move or export due dates** below the checklist. Review the dates and choose **Download calendar (.ics)**. Import `handoff-dates.ics` into your calendar app.
@@ -280,6 +293,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | --- | --- |
 | `audit` | Five day-one checks to print or paste into a ticket |
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
+| `work --draft FILE --out FILE` | Open tasks and follow-ups as plain text or Markdown, optionally filtered by owner |
 | `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
 | `calendar --draft FILE [--draft FILE ...] --out FILE` | One calendar of due dates across saved drafts, labeled by draft number |
 | `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |

@@ -856,6 +856,50 @@ test('CLI draft bundle and handout match the page download including checks and 
   assert.match(doc.body.textContent,/Two weeks[\s\S]*Support desk/);
 });
 
+test('CLI work matches offline previews for all, named and unassigned sections', async t => {
+  const {get,enter,filterWork,w} = page(t);
+  const files = captureDownloads(w);
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'draft.json');
+  enter('preset','retainer');
+  enter('contact','Private contact');
+  enter('owner','  Design team  ');
+  enter('action','Send <logo> to @studio for #42');
+  enter('due','2028-02-29');
+  enter('owner','Finance',1);
+  enter('owner','  ',2);
+  enter('owner','Design team',3);
+  for (const box of get('#group-0').parentElement.querySelectorAll('input[type=checkbox]')) box.click();
+  filterWork('Owner · Design team');
+  get('#draft-save').click();
+  const text = await files[0].text;
+  writeFileSync(path,text);
+  function exportWork(name,...args) {
+    const out = join(dir,name);
+    const result = spawnSync(process.execPath,['dist/cli.js','work','--draft',path,...args,'--out',out],
+      {encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+    assert.equal(result.stdout,`Wrote ${out}\n`);
+    assert.equal(result.stderr,'');
+    const list = readFileSync(out,'utf8');
+    assert.equal(list,get('#work').textContent + '\n');
+    assert.doesNotMatch(list,/Private contact/);
+    return list;
+  }
+  get('#work-format').value = 'markdown';
+  get('#work-format').dispatchEvent(new w.Event('change',{bubbles:true}));
+  const team = exportWork('team.md','--owner',' Design team ','--format','markdown');
+  assert.match(team,/Follow-up: Send &lt;logo&gt; to &#64;studio for &#35;42/);
+  assert.doesNotMatch(team,/Finance|final report/);
+  filterWork('Unassigned sections');
+  exportWork('unassigned.md','--unassigned','--format','markdown');
+  get('#work-format').value = 'text';
+  filterWork('All sections');
+  assert.match(exportWork('all.txt'),/Owner: Finance/);
+  assert.equal(readFileSync(path,'utf8'),text);
+});
+
 test('CLI status matches a saved page across owner filters and reporting dates', async t => {
   const {get,enter,filterWork,fill,w} = page(t);
   const files = captureDownloads(w);

@@ -62,6 +62,41 @@ test('draft bundles require a new output file and reject conflicting or incomple
   writeFileSync(path,JSON.stringify(saved));
   reject(/Could not read draft/,'--out',out);
 });
+test('work rejects ambiguous filters, empty results and invalid drafts without exposing tasks', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'draft.json'), out = join(dir,'tasks.txt');
+  const saved = draft('webapp');
+  saved.sections[0].owner = 'Private team';
+  saved.sections[0].action = 'Private note';
+  const original = JSON.stringify(saved);
+  writeFileSync(path,original);
+  function reject(reason,...args) {
+    const result = run('work','--draft',path,...args);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,reason);
+    assert.doesNotMatch(result.stderr,/private|deployment runbook/i);
+    assert.equal(existsSync(out),false);
+  }
+  reject(/--out is required/);
+  reject(/EEXIST/,'--out',path);
+  assert.equal(readFileSync(path,'utf8'),original);
+  reject(/either --owner or --unassigned/,'--owner','Private team','--unassigned','--out',out);
+  reject(/Duplicate option/,'--unassigned','--out',out,'--unassigned');
+  reject(/Missing value/,'--out',out,'--owner','  ');
+  reject(/Choose --format/,'--out',out,'--format','html');
+  reject(/No open work/,'--out',out,'--owner','private team');
+  for (const section of saved.sections) {
+    section.items.forEach(item => item.checked = true);
+    section.action = ' ';
+  }
+  writeFileSync(path,JSON.stringify(saved));
+  reject(/No open work/,'--out',out);
+  saved.sections[0].due = '2028-02-31';
+  writeFileSync(path,JSON.stringify(saved));
+  reject(/Could not read draft/,'--out',out);
+});
 test('handouts require a valid named draft and a new output file', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));

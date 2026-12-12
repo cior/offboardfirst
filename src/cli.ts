@@ -7,6 +7,7 @@ const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
+  offboardfirst work --draft FILE [--owner NAME | --unassigned] [--format text|markdown] --out FILE
   offboardfirst agenda --draft FILE [--draft FILE ...] [--focus all|due|gaps|shared] [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--focus all|due|gaps|shared] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
@@ -28,13 +29,17 @@ Use --focus gaps for sections missing an owner or date. Calendars omit undated w
 Use --focus shared for dates with open work due in at least two drafts.
 Compare shows changes between two drafts of the same project type.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
+Work saves all open tasks and follow-ups as plain text by default.
+Use --owner for an exact case-sensitive match or --unassigned for sections without an owner.
+Use --format markdown for a ticket checklist.
 Handout saves a printable HTML checklist without the cover message.
-Handouts and draft bundles include names and notes and require --out.
+Work lists, handouts and draft bundles include names and notes and require --out.
 Output files must be new.`;
 
 const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
+  work: ['draft', 'owner', 'unassigned', 'format', 'out'],
   agenda: ['draft', 'as-of', 'focus', 'out'],
   calendar: ['draft', 'as-of', 'focus', 'out'],
   compare: ['before', 'after', 'out'],
@@ -72,12 +77,16 @@ function main([command, ...args]: string[]) {
   const flags = new Map<string, string>();
   const drafts: string[] = [];
   const multiple = command === 'agenda' || command === 'calendar';
-  for (let i=0; i<args.length; i+=2) {
+  for (let i=0; i<args.length; i++) {
     const arg = args[i]!;
     const name = arg.slice(2);
     if (!arg.startsWith('--') || !allowed.includes(name)) throw new Error(`Unsupported option for ${command}. See --help.`);
     if (flags.has(name)) throw new Error(`Duplicate option --${name}.`);
-    const value = args[i+1];
+    if (name === 'unassigned') {
+      flags.set(name, 'true');
+      continue;
+    }
+    const value = args[++i];
     if (!value?.trim() || value.startsWith('--')) throw new Error(`Missing value for --${name}.`);
     if (multiple && name === 'draft') drafts.push(value);
     else flags.set(name, value);
@@ -122,6 +131,17 @@ function main([command, ...args]: string[]) {
   if (command === 'status') {
     const draft = readDraft(required('draft'), kit);
     return output(kit.statusUpdate(draft.preset, kit.checkedItems(draft), draft.sections, flags.get('as-of')) + '\n');
+  }
+  if (command === 'work') {
+    required('out');
+    const format = flags.get('format') ?? 'text';
+    if (format !== 'text' && format !== 'markdown') throw new Error('Choose --format text or markdown.');
+    if (flags.has('owner') && flags.has('unassigned')) throw new Error('Choose either --owner or --unassigned.');
+    const owner = flags.has('unassigned') ? '' : flags.get('owner')?.trim();
+    const draft = readDraft(required('draft'), kit);
+    const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, owner, format);
+    if (!work) throw new Error('No open work for this selection.');
+    return output(work + '\n');
   }
   if (command === 'ui') {
     required('out');
