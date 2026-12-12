@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -34,6 +34,22 @@ test('unknown preset exits 2 and emits no bundle', () => {
     assert.equal(result.status,2);
     assert.match(result.stderr,/Unknown preset/);
     assert.equal(result.stdout,'');
+  }
+});
+test('status rejects unreadable and malformed drafts without printing input or creating a report', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'sample-client.json');
+  const out = join(dir,'status.txt');
+  assert.equal(run('status').status,2);
+  for (const text of [null,'sample-client data','{"client":"sample-client"}']) {
+    if (text !== null) writeFileSync(path,text);
+    const result = run('status','--draft',path,'--out',out);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.match(result.stderr,/Could not read draft/);
+    assert.doesNotMatch(result.stderr,/sample-client/);
+    assert.equal(existsSync(out),false);
   }
 });
 test('blank, duplicate, missing and unsupported flags fail', () => {

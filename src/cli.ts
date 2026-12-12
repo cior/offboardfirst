@@ -1,25 +1,41 @@
 #!/usr/bin/env node
-import {writeFileSync} from 'node:fs';
+import {readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createKit} from './core.js';
 import {buildUi} from './ui.js';
 
 const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
+  offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst bundle --preset website|webapp|retainer --client NAME --agency NAME
     [--project NAME] [--warranty TEXT] [--contact TEXT] [--out FILE]
   offboardfirst message --client NAME --agency NAME --project NAME
     [--warranty TEXT] [--contact TEXT]
   offboardfirst audit
 
-Output files must be new. Omit --out on a bundle to print Markdown.`;
+Status summarizes a saved draft without names or notes. Dates default to today.
+Output files must be new. Omit --out on a bundle or status to print the result.`;
 
 const options = {
   ui: ['out'],
+  status: ['draft', 'as-of', 'out'],
   bundle: ['preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
   message: ['client', 'agency', 'project', 'warranty', 'contact'],
   audit: [],
 };
+
+function readDraft(path: string, kit: ReturnType<typeof createKit>) {
+  try {
+    const info = statSync(path);
+    if (!info.isFile() || info.size > kit.draftLimit) throw new Error();
+    const bytes = readFileSync(path);
+    if (bytes.length > kit.draftLimit) throw new Error();
+    return kit.parseDraft(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
+  } catch {
+    // Parser and filesystem errors can contain draft text or a client name.
+    throw new Error('Could not read draft. Use a matching Offboardfirst JSON file of 1 MiB or less.');
+  }
+}
 
 function main([command, ...args]: string[]) {
   if (!command || command === '--help' || command === '-h') return console.log(help);
@@ -48,6 +64,14 @@ function main([command, ...args]: string[]) {
   }
   const kit = createKit();
   if (command === 'audit') return output(kit.audit());
+  if (command === 'status') {
+    const draft = readDraft(required('draft'), kit);
+    const checked = new Set<string>();
+    draft.sections.forEach(({items},i) => items.forEach((item,j) => {
+      if (item.checked) checked.add(`${i}-${j}`);
+    }));
+    return output(kit.statusUpdate(draft.preset, checked, draft.sections, flags.get('as-of')) + '\n');
+  }
   if (command === 'ui') {
     required('out');
     return output(buildUi());

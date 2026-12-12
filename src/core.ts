@@ -14,6 +14,13 @@ interface FollowUp {
   action: string;
 }
 
+export interface Draft {
+  format: 'offboardfirst-v1';
+  preset: Preset;
+  details: Record<string, string>;
+  sections: (FollowUp & {title: string; items: {text: string; checked: boolean}[]})[];
+}
+
 // The offline page embeds this same self-contained factory. Keep it free of imports.
 export function createKit() {
   const disclaimer = 'Editable project offboarding checklist and summary. This is not a legal contract or legal advice.';
@@ -103,10 +110,35 @@ export function createKit() {
     const date = new Date(due);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === due;
   }
-  function statusUpdate(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], now = new Date()) {
+  const draftLimit = 1024 * 1024;
+  const draftFields = ['client','agency','project','warranty','contact'] as const;
+  function parseDraft(text: string): Draft {
+    const draft: Draft = JSON.parse(text);
+    const exact = (obj: object, keys: readonly string[]) => obj && typeof obj === 'object' &&
+      !Array.isArray(obj) && Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj,key));
+    const line = (value: unknown) => typeof value === 'string' && !/[\r\n]/.test(value);
+    if (!exact(draft,['format','preset','details','sections']) || draft.format !== 'offboardfirst-v1' ||
+        typeof draft.preset !== 'string' || !exact(draft.details,draftFields) ||
+        !draftFields.every(name => line(draft.details[name]))) throw new Error('Invalid draft');
+    // Match the actual task wording so a check cannot silently migrate to a revised checklist.
+    const groups = sections(preset(draft.preset));
+    if (!Array.isArray(draft.sections) || draft.sections.length !== groups.length) throw new Error('Invalid sections');
+    for (const [i, group] of groups.entries()) {
+      const saved = draft.sections[i]!;
+      if (!exact(saved,['title','items','owner','due','action']) || saved.title !== group.title ||
+          !line(saved.owner) || !line(saved.action) || !line(saved.due) || (saved.due && !validDate(saved.due)) ||
+          !Array.isArray(saved.items) || saved.items.length !== group.items.length ||
+          !saved.items.every((item,j) => exact(item,['text','checked']) &&
+            item.text === group.items[j] && typeof item.checked === 'boolean')) throw new Error('Invalid checklist');
+    }
+    return draft;
+  }
+
+  function statusUpdate(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], now: Date | string = new Date()) {
     // Due dates are local calendar days. UTC can be a day ahead or behind.
-    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    const today = typeof now === 'string' ? now : [now.getFullYear(), now.getMonth() + 1, now.getDate()]
       .map((part,i) => String(part).padStart(i ? 2 : 4,'0')).join('-');
+    if (!validDate(today)) throw new Error('Expected a valid date in YYYY-MM-DD format.');
     const total = sections(key).reduce((sum, group) => sum + group.items.length, 0);
     const lines = [`Handoff status · ${today}`, `${checked.size} of ${total} checks confirmed`];
     // Only fixed labels, counts and valid dates belong in the shared update.
@@ -189,5 +221,6 @@ export function createKit() {
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, statusUpdate, deadlines, calendar, message, bundle, audit};
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, statusUpdate,
+    draftLimit, draftFields, parseDraft, deadlines, calendar, message, bundle, audit};
 }

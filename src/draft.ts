@@ -1,4 +1,4 @@
-import type {createKit} from './core.js';
+import type {createKit, Draft} from './core.js';
 
 // Embedded in the offline page alongside mount. Only explicit downloads persist a draft.
 export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void, refresh: () => void,
@@ -13,13 +13,12 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const changes = byId('draft-changes') as HTMLDetailsElement;
   const list = byId('draft-list');
   const replace = byId('draft-replace') as HTMLButtonElement;
-  const limit = 1024 * 1024;
-  const fields = ['client','agency','project','warranty','contact'] as const;
+  const {draftLimit:limit, draftFields:fields} = kit;
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
   const followUp = (section: Element, name: string) => section.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
   const boxes = (section: Element) => [...section.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
 
-  function snapshot() {
+  function snapshot(): Draft {
     const preset = kit.preset(field('preset').value);
     return {
       format: 'offboardfirst-v1', preset,
@@ -36,28 +35,6 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       }),
     };
   }
-  type Draft = ReturnType<typeof snapshot>;
-  function validate(draft: Draft) {
-    const exact = (obj: object, keys: readonly string[]) => obj && typeof obj === 'object' &&
-      !Array.isArray(obj) && Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj,key));
-    const line = (value: unknown) => typeof value === 'string' && !/[\r\n]/.test(value);
-    if (!exact(draft,['format','preset','details','sections']) || draft.format !== 'offboardfirst-v1' ||
-        typeof draft.preset !== 'string' || !exact(draft.details,fields) ||
-        !fields.every(name => line(draft.details[name]))) throw new Error('Invalid draft');
-    // Match the actual task wording so a check cannot silently migrate to a revised checklist.
-    const groups = kit.sections(kit.preset(draft.preset));
-    if (!Array.isArray(draft.sections) || draft.sections.length !== groups.length) throw new Error('Invalid sections');
-    for (const [i, group] of groups.entries()) {
-      const saved = draft.sections[i]!;
-      if (!exact(saved,['title','items','owner','due','action']) || saved.title !== group.title ||
-          !line(saved.owner) || !line(saved.action) || !line(saved.due) || (saved.due && !kit.validDate(saved.due)) ||
-          !Array.isArray(saved.items) || saved.items.length !== group.items.length ||
-          !saved.items.every((item,j) => exact(item,['text','checked']) &&
-            item.text === group.items[j] && typeof item.checked === 'boolean')) throw new Error('Invalid checklist');
-    }
-    return draft;
-  }
-
   function compareDraft(draft: Draft) {
     const current = snapshot();
     const sameType = current.preset === draft.preset;
@@ -175,7 +152,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     reader.onload = () => {
       if (ticket !== generation) return;
       try {
-        const draft = validate(JSON.parse(String(reader.result)));
+        const draft = kit.parseDraft(String(reader.result));
         const items = draft.sections.flatMap(section => section.items);
         const count = items.filter(item => item.checked).length;
         const {client, project} = draft.details;

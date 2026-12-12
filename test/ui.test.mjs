@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {JSDOM} from 'jsdom';
 import {buildUi} from '../dist/ui.js';
 import {createKit} from '../dist/core.js';
@@ -533,6 +537,72 @@ function openDraft({get,w}, text) {
   w.FileReader.prototype.readAsText = read;
   return done;
 }
+
+test('CLI status matches a saved page across owner filters and reporting dates', async t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  const files = captureDownloads(w);
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'draft.json');
+  const out = join(dir,'report.txt');
+  const status = (...args) => spawnSync(process.execPath,['dist/cli.js','status','--draft',path,...args],
+    {encoding:'utf8',env:{...process.env,TZ:'America/Los_Angeles'}});
+  fill();
+  enter('preset','retainer');
+  enter('owner','Design');
+  enter('action','Send sample logo');
+  enter('due','2028-02-28');
+  enter('due','2028-02-29',3);
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) {
+    if (box.value !== '3-2') box.checked = true;
+  }
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  const text = await files[0].text;
+  writeFileSync(path,text);
+  const asOf = ['--as-of','2028-02-29'];
+  const expected = [
+    'Handoff status · 2028-02-29',
+    '11 of 12 checks confirmed',
+    '- Overdue (2028-02-28) · Repository & asset transfer · Open items',
+    '- Due today · Post-launch support & warranty · 1 unchecked · Needs owner',
+    '',
+  ].join('\n');
+  const result = status(...asOf);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,expected);
+  assert.equal(result.stderr,'');
+  const pageDate = get('#update').textContent.split('\n')[0].split(' · ')[1];
+  assert.equal(status('--as-of',pageDate).stdout,get('#update').textContent + '\n');
+  assert.equal(status(...asOf,'--out',out).status,0);
+  assert.equal(readFileSync(out,'utf8'),expected);
+  assert.equal(status('--out',path).status,2);
+  assert.equal(readFileSync(path,'utf8'),text);
+  for (const day of ['2027-02-29','2028-2-29','2028-02-29T00:00:00Z']) {
+    const invalid = status('--as-of',day);
+    assert.equal(invalid.status,2);
+    assert.equal(invalid.stdout,'');
+    assert.match(invalid.stderr,/YYYY-MM-DD/);
+  }
+  get('[value="3-2"]').click();
+  get('#draft-save').click();
+  writeFileSync(path,await files[1].text);
+  assert.match(status().stdout,/12 of 12 checks confirmed\n- .*Repository & asset transfer · Open items\n$/);
+  enter('action','');
+  get('#draft-save').click();
+  writeFileSync(path,await files[2].text);
+  assert.match(status().stdout,/12 of 12 checks confirmed\nNo open work\n$/);
+
+  const revised = JSON.parse(text);
+  revised.sections[0].items[0].text = 'Changed task wording';
+  writeFileSync(path,JSON.stringify(revised));
+  assert.equal(status().status,2);
+  // Padding keeps the JSON valid so only the byte limit can reject it.
+  writeFileSync(path,text + ' '.repeat(1024 * 1024 - Buffer.byteLength(text)));
+  assert.equal(status(...asOf).stdout,expected);
+  writeFileSync(path,' ',{flag:'a'});
+  assert.equal(status().status,2);
+});
 
 test('a saved draft resumes all sections in a fresh page after explicit replacement', async t => {
   const {get,enter,filterWork,fill,w} = page(t);

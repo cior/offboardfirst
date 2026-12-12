@@ -60,6 +60,17 @@ Handoff status · 2028-02-29
 
 The update includes section titles and dates. It leaves out project details, owner names, task wording and note text. To send the actual tasks and notes, use **Review and copy open work**.
 
+### Check a saved draft from the terminal
+
+Run `status` on the JSON file from **Save draft** to print the same update without reopening the page. To see which deadlines will be overdue on a meeting date, add `--as-of YYYY-MM-DD`.
+
+```sh
+node dist/cli.js status --draft offboardfirst-draft.json
+node dist/cli.js status --draft offboardfirst-draft.json --as-of 2028-02-29 --out status.txt
+```
+
+The reporting date defaults to your local day. It changes how deadlines are labeled. Checks and open items always reflect the saved snapshot. The command leaves the draft untouched and rejects files that fail the page's size or checklist checks.
+
 ## Share just the open work
 
 Choose **Review and copy open work** below the checklist to prepare a plain-text update for a ticket or email. You can do this before entering client and agency names. Review the list, then choose **Copy open work**. It includes unchecked tasks and open items by section, along with any owners and dates you entered. It omits the project details form and client message.
@@ -97,6 +108,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | Command | Output |
 | --- | --- |
 | `audit` | Five day-one checks to print or paste into a ticket |
+| `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
 | `bundle` | Markdown checklist, editable support summary and client message |
 | `message` | Plain text to review and send yourself |
 | `ui --out FILE` | One self-contained HTML builder with no client data |
