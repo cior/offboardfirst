@@ -31,6 +31,9 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const firstDue = byId('first-due') as HTMLInputElement;
   const proposal = byId('move-preview');
   const applyMove = byId('apply-move') as HTMLButtonElement;
+  const undoReview = byId('undo-review') as HTMLDetailsElement;
+  const undoPreview = byId('undo-preview');
+  let lastMove: {field: HTMLInputElement, due: string, next: string, summary: string}[] = [];
   const preview = byId('preview') as HTMLTextAreaElement;
   let activePreset = '';
   let handoffId = '';
@@ -86,6 +89,31 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     move.open = false;
   }
 
+  function clearUndo() {
+    lastMove = [];
+    undoPreview.textContent = '';
+    undoReview.open = false;
+    undoReview.hidden = true;
+  }
+
+  function moveChanged() {
+    return lastMove.some(({field,next}) => field.value !== next);
+  }
+
+  byId('undo-move').onclick = () => {
+    if (!lastMove.length) return;
+    // Check the whole move again before writing any field, even without an input event.
+    const changed = moveChanged();
+    if (!changed) {
+      for (const {field,due} of lastMove) field.value = due;
+      resetMove();
+    }
+    clearUndo();
+    panel.dispatchEvent(new Event('input',{bubbles:true}));
+    dateStatus.textContent = changed ? 'A moved deadline has changed. No dates were restored.' : 'Previous dates restored.';
+    byId('date-summary').focus();
+  };
+
   function reviewMove(events: ReturnType<typeof kit.deadlines>) {
     move.hidden = !events.length;
     if (!events.length) return;
@@ -129,7 +157,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       // ISO date-only strings parse at UTC midnight, so daylight saving cannot change the spacing.
       const offset = Date.parse(firstDue.value) - Date.parse(first.due);
       const changes = moving.map(({index,summary,due}) => ({
-        index, summary, due, next:new Date(Date.parse(due) + offset).toISOString().split('T')[0]!,
+        field:panel.children[index]!.querySelector<HTMLInputElement>('[name=due]')!,
+        summary, due, next:new Date(Date.parse(due) + offset).toISOString().split('T')[0]!,
       }));
       if (changes.some(({next}) => !kit.validDate(next))) {
         proposal.textContent = 'A deadline would fall after 9999-12-31. Choose an earlier date.';
@@ -148,9 +177,16 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       const reviewed = proposal.textContent;
       const changes = previewMove();
       if (!changes || reviewed !== proposal.textContent) return;
-      for (const {index,next} of changes) {
-        panel.children[index]!.querySelector<HTMLInputElement>('[name=due]')!.value = next;
+      if (changes.some(({field,due}) => field.value !== due)) {
+        panel.dispatchEvent(new Event('input',{bubbles:true}));
+        dateStatus.textContent = 'A deadline changed. Review the dates again.';
+        return;
       }
+      for (const {field,next} of changes) field.value = next;
+      lastMove = changes;
+      undoPreview.textContent = changes.map(({summary,due,next}) => `${next} → ${due}  ${summary}`).join('\n');
+      undoReview.open = false;
+      undoReview.hidden = false;
       // Refresh every output and cancel any pending replacement as for a manual edit.
       panel.dispatchEvent(new Event('input',{bubbles:true}));
       dateStatus.textContent = 'Due dates moved. Save a draft to keep the changes.';
@@ -170,6 +206,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       activePreset = key;
       handoffId = '';
       resetMove();
+      clearUndo();
       workOwner.value = 'all';
       workFormat.value = 'text';
       overview.open = false;
@@ -210,6 +247,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     workStatus.textContent = '';
     dateStatus.textContent = '';
     const key = syncChecklist();
+    if (moveChanged()) clearUndo();
     renderDraft();
     const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const checked = new Set(boxes.filter(box => box.checked).map(box => box.value));
@@ -510,6 +548,12 @@ export function buildUi() {
 <input id="first-due" type="date" min="0001-01-01" max="9999-12-31" autocomplete="off"></label>
 <pre id="move-preview" aria-live="polite"></pre>
 <div class="actions"><button id="apply-move" disabled>Apply new dates</button><button id="cancel-move">Cancel</button></div>
+</details>
+<details id="undo-review" hidden>
+<summary>Undo last deadline move</summary>
+<small>Restore only the dates below, even if a section has since closed. Editing one of these dates clears this option.</small>
+<pre id="undo-preview"></pre>
+<button id="undo-move">Restore previous dates</button>
 </details>
 <button id="download-dates" disabled>Download calendar (.ics)</button>
 <small>The calendar includes all open deadlines. Apply any changes before downloading.</small>

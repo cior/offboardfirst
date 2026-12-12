@@ -258,6 +258,12 @@ If your selection changes the earliest date, pick the new date again. Each move 
 
 The calendar download includes every open deadline, including those you left in place. Apply the move before downloading to get the new dates. Saved files, the meeting agenda and previously imported calendar events stay unchanged.
 
+### Undo a deadline move
+
+Under **Move or export due dates**, open **Undo last deadline move**. Review the dates and choose **Restore previous dates**. This restores just the deadlines you moved, even if you finished a section afterward. Your checks, owners, notes and edits to other dates stay in place.
+
+Only the latest move is available. Changing any date in the preview by hand clears the whole undo option so you can't overwrite a newer deadline. Saving a draft keeps undo available on the page. Replacing the draft, switching project type, resetting or closing the page clears it. Save again if you want a file with the restored dates.
+
 ### Combine deadlines from saved drafts
 
 Under **Plan a meeting across saved drafts**, choose the latest draft for each project. Review the agenda and choose **Download agenda calendar (.ics)**. The file includes one all-day event for each dated section in the current view. Changing the meeting date changes which events qualify in **Due by meeting date**. Your current checklist stays separate.

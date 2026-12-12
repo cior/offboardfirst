@@ -50,7 +50,7 @@ progress { display:block; width:100%; height:10px; margin:18px 0 12px; accent-co
 #groups details { margin:8px 0; font-size:14px }
 article>details:not(#overview) { border-top:1px solid var(--line); margin-top:18px; padding-top:18px }
 #work-empty,#dates-empty { margin:14px 0 }
-#move-dates { margin-bottom:16px; font-size:14px }
+#move-dates,#undo-review { margin-bottom:16px; font-size:14px }
 #move-dates label { display:block; margin:12px 0 }
 #move-dates fieldset { min-width:0; margin:12px 0; padding:0; border:0 }
 #move-dates legend { padding:0; font-weight:600 }

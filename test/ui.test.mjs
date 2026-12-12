@@ -751,6 +751,122 @@ test('tied dates can move separately and empty or cancelled selections cannot le
   assert.equal(get('#first-due').value,'');
 });
 
+test('undo restores only moved dates and keeps later edits even after completing a section', async t => {
+  const editor = page(t);
+  const {get,enter,w,fill} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('due','2028-02-28');
+  enter('due','2028-02-28',1);
+  enter('due','2028-02-29',2);
+  get('#meeting-start').click();
+  proposeMove(editor,'2028-03-02');
+  w.document.querySelectorAll('#move-choices input')[1].click();
+  get('#apply-move').click();
+  enter('due','2028-03-10',1);
+  enter('owner','Design',2);
+  enter('action','Send logo',2);
+  for (const box of get('#groups section').querySelectorAll('input[type=checkbox]')) box.click();
+  get('#draft-save').click();
+  const saved = await files[0].text;
+  assertUnsaved(editor,false);
+  await openDraft(editor,saved);
+  assert.equal(get('#draft-review').hidden,false);
+  assert.equal(get('#undo-review').hidden,false);
+  get('#undo-review').open = true;
+  const preview = get('#undo-preview').textContent;
+  assert.match(preview,/2028-03-02 → 2028-02-28.*Repository/);
+  assert.match(preview,/2028-03-03 → 2028-02-29/);
+  assert.doesNotMatch(preview,/billing|Design|Send logo/);
+  get('#undo-move').click();
+  assert.equal(get('#undo-review').hidden,true);
+  assert.equal(get('#undo-preview').textContent,'');
+  assert.equal(get('#draft-review').hidden,true);
+  assert.equal(w.document.activeElement,get('#date-summary'));
+  assertUnsaved(editor,true);
+  assert.doesNotMatch(get('#meeting-report').textContent,/2028-03-0[23]/);
+  assert.match(get('#markdown').textContent,/2028-02-28/);
+  get('#download-dates').click();
+  assert.deepEqual((await files[1].text).match(/^DTSTART.+$/gm),
+    ['DTSTART;VALUE=DATE:20280229','DTSTART;VALUE=DATE:20280310']);
+  get('#draft-save').click();
+  const expected = JSON.parse(saved);
+  expected.sections[0].due = '2028-02-28';
+  expected.sections[2].due = '2028-02-29';
+  assert.deepEqual(JSON.parse(await files[2].text),expected);
+});
+
+test('only the latest applied move can be undone and a pending proposal is cleared', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  captureDownloads(w);
+  enter('due','2028-01-01');
+  proposeMove(editor,'2028-01-02');
+  get('#apply-move').click();
+  get('#draft-save').click();
+  get('#meeting-start').click();
+  proposeMove(editor,'2028-01-03');
+  get('#apply-move').click();
+  proposeMove(editor,'2028-01-04');
+  assert.match(get('#undo-preview').textContent,/2028-01-03 → 2028-01-02/);
+  get('#undo-move').click();
+  assert.equal(get('#apply-move').disabled,true);
+  assert.equal(get('#first-due').value,'');
+  assert.match(get('#meeting-report').textContent,/No changes/);
+  assertUnsaved(editor,false);
+  get('#undo-move').click();
+  assert.equal(get('[name=due]').value,'2028-01-02');
+});
+
+test('manual date changes block the whole move or undo, even without an input event', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  enter('due','2028-01-01');
+  enter('due','2028-01-02',1);
+  const [first,second] = w.document.querySelectorAll('[name=due]');
+  proposeMove(editor,'2028-01-05');
+  second.value = '2028-01-03';
+  get('#apply-move').click();
+  assert.equal(first.value,'2028-01-01');
+  assert.equal(second.value,'2028-01-03');
+  assert.equal(get('#undo-review').hidden,true);
+  proposeMove(editor,'2028-01-05');
+  get('#apply-move').click();
+  second.value = '2028-01-09';
+  get('#undo-move').click();
+  assert.equal(first.value,'2028-01-05');
+  assert.equal(second.value,'2028-01-09');
+  assert.match(get('#date-status').textContent,/No dates were restored/);
+  proposeMove(editor,'2028-02-01');
+  get('#apply-move').click();
+  enter('due','',1);
+  assert.equal(get('#undo-review').hidden,true);
+  assert.equal(get('#undo-preview').textContent,'');
+});
+
+test('a replacement with identical dates, type change or reset discards undo', async t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const files = captureDownloads(w);
+  function move() {
+    enter('due','2028-01-01');
+    proposeMove(editor,'2028-01-02');
+    get('#apply-move').click();
+    assert.equal(get('#undo-review').hidden,false);
+  }
+  move();
+  get('#draft-save').click();
+  await openDraft(editor,await files[0].text);
+  get('#draft-replace').click();
+  assert.equal(get('#undo-review').hidden,true);
+  move();
+  enter('preset','webapp');
+  assert.equal(get('#undo-review').hidden,true);
+  move();
+  get('#clear').click();
+  assert.equal(get('#undo-review').hidden,true);
+});
+
 test('moving dates earlier preserves ties and day gaps across daylight saving and year boundaries', t => {
   const editor = page(t);
   const {get,enter,w} = editor;
