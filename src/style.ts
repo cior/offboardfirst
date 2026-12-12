@@ -50,6 +50,9 @@ progress { display:block; width:100%; height:10px; margin:18px 0 12px; accent-co
 #groups details { margin:8px 0; font-size:14px }
 article>details:not(#overview) { border-top:1px solid var(--line); margin-top:18px; padding-top:18px }
 #work-empty,#dates-empty { margin:14px 0 }
+#move-dates { margin-bottom:16px; font-size:14px }
+#move-dates label { display:block; margin:12px 0 }
+#move-preview:empty { display:none }
 article [role=status]:not(:empty) { margin-top:6px }
 .follow-up { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); column-gap:12px }
 .follow-up label { min-width:0; margin-top:10px }
@@ -59,7 +62,7 @@ input:checked+span { color:var(--sub); text-decoration:line-through }
 #outputs,#agenda { margin-top:22px }
 #agenda .actions,#agenda-key,#copy-agenda,#meeting .actions { margin-top:14px }
 #agenda label { min-width:0; max-width:100% }
-#agenda-date { display:block; width:100%; margin-top:6px; padding:10px; border:1px solid #b6c4bd; border-radius:7px }
+#agenda-date,#first-due { display:block; width:100%; margin-top:6px; padding:10px; border:1px solid #b6c4bd; border-radius:7px }
 #agenda-names { overflow-wrap:anywhere }
 #agenda-warning:not(:empty) { margin-top:14px; padding:12px; background:#fff3d6; color:#603c09; border-radius:8px }
 #agenda-status { margin-top:6px; font-size:14px }

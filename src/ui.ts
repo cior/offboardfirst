@@ -25,6 +25,10 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
   const downloadDates = byId('download-dates') as HTMLButtonElement;
   const dateStatus = byId('date-status');
+  const move = byId('move-dates') as HTMLDetailsElement;
+  const firstDue = byId('first-due') as HTMLInputElement;
+  const proposal = byId('move-preview');
+  const applyMove = byId('apply-move') as HTMLButtonElement;
   const preview = byId('preview') as HTMLTextAreaElement;
   let activePreset = '';
   let handoffId = '';
@@ -72,11 +76,71 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     }
   }
 
+  function resetMove() {
+    firstDue.value = proposal.textContent = '';
+    applyMove.disabled = true;
+    move.open = false;
+  }
+
+  function reviewMove(events: ReturnType<typeof kit.deadlines>) {
+    const first = events[0];
+    move.hidden = !first;
+    if (!first) return;
+    byId('move-from').textContent = first.due;
+    const previewMove = () => {
+      applyMove.disabled = true;
+      proposal.textContent = '';
+      if (panel.querySelector('input[type=date]:invalid')) {
+        proposal.textContent = 'Complete or clear invalid due dates before moving deadlines.';
+        return;
+      }
+      if (!kit.validDate(firstDue.value) || firstDue.value === first.due) {
+        if (firstDue.value || !firstDue.validity.valid) proposal.textContent = 'Choose a different valid date.';
+        return;
+      }
+      // ISO date-only strings parse at UTC midnight, so daylight saving cannot change the spacing.
+      const offset = Date.parse(firstDue.value) - Date.parse(first.due);
+      const changes = events.map(({index,summary,due}) => ({
+        index, summary, due, next:new Date(Date.parse(due) + offset).toISOString().split('T')[0]!,
+      }));
+      if (changes.some(({next}) => !kit.validDate(next))) {
+        proposal.textContent = 'A deadline would fall after 9999-12-31. Choose an earlier date.';
+        return;
+      }
+      proposal.textContent = changes.map(({summary,due,next}) => `${due} → ${next}  ${summary}`).join('\n');
+      applyMove.disabled = false;
+      return changes;
+    };
+    firstDue.oninput = firstDue.onchange = event => {
+      event.stopPropagation();
+      dateStatus.textContent = '';
+      previewMove();
+    };
+    applyMove.onclick = () => {
+      const reviewed = proposal.textContent;
+      const changes = previewMove();
+      if (!changes || reviewed !== proposal.textContent) return;
+      for (const {index,next} of changes) {
+        panel.children[index]!.querySelector<HTMLInputElement>('[name=due]')!.value = next;
+      }
+      // Refresh every output and cancel any pending replacement as for a manual edit.
+      panel.dispatchEvent(new Event('input',{bubbles:true}));
+      dateStatus.textContent = 'Due dates moved. Save a draft to keep the changes.';
+      move.querySelector('summary')!.focus();
+    };
+    previewMove();
+  }
+  byId('cancel-move').onclick = () => {
+    resetMove();
+    move.querySelector('summary')!.focus();
+  };
+
   function syncChecklist(rebuild = false) {
     const key = kit.preset(value('preset'));
     if (rebuild || activePreset !== key) {
       activePreset = key;
       handoffId = '';
+      resetMove();
       workOwner.value = 'all';
       workFormat.value = 'text';
       overview.open = false;
@@ -152,8 +216,11 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     byId('work-summary').textContent = !allOwners ? 'Review and copy open work (filtered)' :
       openWork ? 'Review and copy open work' : 'No open work';
     const events = kit.deadlines(key, checked, followUps);
-    byId('date-summary').textContent = `Export due dates (${events.length})`;
-    byId('dates').textContent = events.map(event => `${event.due}  ${event.summary}`).join('\n');
+    byId('date-summary').textContent = `Move or export due dates (${events.length})`;
+    const dates = events.map(event => `${event.due}  ${event.summary}`).join('\n');
+    if (dates !== byId('dates').textContent) resetMove();
+    byId('dates').textContent = dates;
+    reviewMove(events);
     byId('dates').hidden = !events.length;
     byId('dates-empty').hidden = Boolean(events.length);
     downloadDates.disabled = !events.length;
@@ -402,10 +469,18 @@ export function buildUi() {
 <div role="status" id="work-status"></div>
 </details>
 <details id="date-review">
-<summary id="date-summary">Export due dates</summary>
+<summary id="date-summary">Move or export due dates</summary>
 <small>One all-day event per dated section with open work. The file leaves out names and notes. Imported events won't update automatically.</small>
 <p id="dates-empty">Add a due date under a follow-up with open work.</p>
 <pre id="dates" hidden></pre>
+<details id="move-dates" hidden>
+<summary>Move open due dates together</summary>
+<small>Shift the dates above by the same number of calendar days, including weekends. This covers all owners. Completed sections and blank dates stay unchanged.</small>
+<label>Move the earliest deadline (<span id="move-from"></span>) to
+<input id="first-due" type="date" min="0001-01-01" max="9999-12-31" autocomplete="off"></label>
+<pre id="move-preview" aria-live="polite"></pre>
+<div class="actions"><button id="apply-move" disabled>Apply new dates</button><button id="cancel-move">Cancel</button></div>
+</details>
 <button id="download-dates" disabled>Download calendar (.ics)</button>
 <div role="status" id="date-status"></div>
 </details>

@@ -225,11 +225,19 @@ Owners and notes are included, so check who can see the ticket. The ticket and t
 
 ## Put due dates on your calendar
 
-Set a **Due date** under **Add follow-up**, then open **Export due dates** below the checklist. Review the dates and choose **Download calendar (.ics)**. Import `handoff-dates.ics` into your calendar app.
+Set a **Due date** under **Add follow-up**, then open **Move or export due dates** below the checklist. Review the dates and choose **Download calendar (.ics)**. Import `handoff-dates.ics` into your calendar app.
 
 Each dated section with an unchecked task or an open item gets one all-day event. The preview lists events in date order. Event titles use the checklist section, so you can add a project label after import if needed. Client and agency names, project details, owners and notes stay out of the file.
 
 The export is a snapshot. Change or remove imported events in your calendar app and set any alerts there. Importing again may create duplicates.
+
+### Move deadlines when a handoff slips
+
+Under **Move or export due dates**, choose **Move open due dates together**. Pick a new date for the earliest deadline. Review each old and new date, then choose **Apply new dates** or **Cancel**. Save a draft to keep the changes.
+
+Moving a Friday deadline to Monday also moves the following Tuesday to Friday. The page counts calendar days, including weekends, and keeps deadlines that fall together on the same day. You can also move dates earlier.
+
+The change covers all owners, even if you filtered the open work list. Completed sections and blank dates stay as they were. A section with an open item still moves even if all its checks are confirmed. Saved files, the meeting agenda and previously imported calendar events stay unchanged.
 
 ### Combine deadlines from saved drafts
 

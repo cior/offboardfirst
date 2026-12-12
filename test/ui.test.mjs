@@ -618,6 +618,107 @@ test('calendar preview tracks open work even without project details', t => {
   enter('due','');
   assert.equal(button.disabled,true);
 });
+function proposeMove({get,w}, date) {
+  get('#date-review').open = get('#move-dates').open = true;
+  const input = get('#first-due');
+  input.value = date;
+  input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  input.dispatchEvent(new w.Event('change',{bubbles:true}));
+}
+
+test('moving open dates previews all owners and updates only dated open sections on apply', async t => {
+  const editor = page(t);
+  const {get,enter,filterWork,fill,w} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('due','2028-03-01');
+  enter('owner','Design');
+  enter('due','2028-02-28',1);
+  enter('owner','Finance',1);
+  enter('action','Private note',1);
+  enter('due','2028-01-01',2);
+  for (const i of [1,2]) {
+    for (const box of get('#group-' + i).parentElement.querySelectorAll('input[type=checkbox]')) box.click();
+  }
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  const original = await files[0].text;
+  get('#meeting-start').click();
+  await openDraft(editor,original);
+  proposeMove(editor,'2028-02-29');
+  assert.equal(get('#move-from').textContent,'2028-02-28');
+  assert.equal(get('#move-preview').textContent,[
+    '2028-02-28 → 2028-02-29  Handoff: DNS, hosting & billing ownership',
+    '2028-03-01 → 2028-03-02  Handoff: Repository & asset transfer',
+  ].join('\n'));
+  assert.equal(get('#draft-review').hidden,false);
+  assertUnsaved(editor,false);
+  assert.match(get('#meeting-report').textContent,/No changes/);
+  get('#cancel-move').click();
+  assert.equal(get('#move-preview').textContent,'');
+  assert.equal(get('#first-due').value,'');
+  assertUnsaved(editor,false);
+  proposeMove(editor,'2028-02-29');
+  get('#apply-move').click();
+  assertUnsaved(editor,true);
+  assert.equal(get('#draft-review').hidden,true);
+  assert.equal(get('#apply-move').disabled,true);
+  assert.equal(get('#work-owner').value,'owner:Design');
+  assert.match(get('#work').textContent,/2028-03-02/);
+  assert.match(get('#meeting-report').textContent,/2028-02-28 → 2028-02-29/);
+  assert.match(get('#markdown').textContent,/2028-03-02/);
+  get('#download-dates').click();
+  assert.deepEqual((await files[1].text).match(/^DTSTART.+$/gm),
+    ['DTSTART;VALUE=DATE:20280229','DTSTART;VALUE=DATE:20280302']);
+  get('#draft-save').click();
+  const expected = JSON.parse(original);
+  expected.sections[0].due = '2028-03-02';
+  expected.sections[1].due = '2028-02-29';
+  assert.deepEqual(JSON.parse(await files[2].text),expected);
+});
+
+test('moving dates earlier preserves ties and day gaps across daylight saving and year boundaries', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  enter('due','2028-03-11');
+  enter('due','2028-03-13',1);
+  enter('due','2028-03-11',3);
+  proposeMove(editor,'2027-12-31');
+  get('#apply-move').click();
+  assert.deepEqual([...w.document.querySelectorAll('[name=due]')].map(input => input.value),
+    ['2027-12-31','2028-01-02','','2027-12-31']);
+});
+
+test('invalid, unchanged or stale date proposals cannot move any deadline', t => {
+  const editor = page(t);
+  const {get,enter} = editor;
+  assert.equal(get('#move-dates').hidden,true);
+  enter('due','2028-01-01');
+  enter('due','2028-01-03',1);
+  const dates = get('#dates').textContent;
+  for (const date of ['','2028-01-01','9999-12-30']) {
+    proposeMove(editor,date);
+    assert.equal(get('#apply-move').disabled,true);
+    get('#apply-move').click();
+    assert.equal(get('#dates').textContent,dates);
+  }
+  assert.match(get('#move-preview').textContent,/9999-12-31/);
+  enter('due','10000-01-01',2);
+  proposeMove(editor,'2028-01-02');
+  assert.equal(get('#apply-move').disabled,true);
+  assert.match(get('#move-preview').textContent,/invalid due dates/);
+  enter('due','',2);
+  proposeMove(editor,'2028-01-02');
+  assert.equal(get('#apply-move').disabled,false);
+  enter('due','2028-01-05',1);
+  assert.equal(get('#apply-move').disabled,true);
+  assert.equal(get('#move-preview').textContent,'');
+  proposeMove(editor,'2028-01-02');
+  get('#clear').click();
+  assert.equal(get('#move-dates').hidden,true);
+  assert.equal(get('#first-due').value,'');
+});
+
 test('calendar exports dated open sections in order without free text or invitations', async t => {
   const {get,enter,w,fill} = page(t);
   const files = captureDownloads(w);
