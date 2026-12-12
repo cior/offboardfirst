@@ -986,6 +986,119 @@ test('draft review catches swapped checks and lost follow-ups even when counts m
   assert.equal(files.length,1);
 });
 
+test('adding selected confirmations preserves local work and refreshes the recap and calendar', async t => {
+  const p = page(t);
+  const {get,enter,fill,filterWork,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('owner','Billing',1);
+  enter('due','2028-02-29',1);
+  enter('action','Keep this note',2);
+  enter('contact','Support desk');
+  for (const id of ['0-0','1-0','1-1']) get(`#groups [value="${id}"]`).click();
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  const local = JSON.parse(await files[0].text);
+  const other = structuredClone(local);
+  other.details.client = '  Acme Bakery ';
+  other.details.contact = 'Other desk';
+  other.sections[0].items[0].checked = false;
+  other.sections[0].items[1].checked = true;
+  other.sections[1].items[2].checked = true;
+  other.sections[2].items[0].checked = true;
+  other.sections[2].action = 'Other note';
+  other.sections[1].owner = 'Other owner';
+  other.sections[1].due = '';
+  get('#meeting-start').click();
+  await openDraft(p,JSON.stringify(other));
+  assert.equal(get('#draft-additions').hidden,false);
+  assert.match(get('#draft-additions-title').textContent,/3 available/);
+  assert.doesNotMatch(get('#draft-choices').textContent,/Other|Support desk|Keep this note/);
+  get('#draft-additions summary').click();
+  const options = [...w.document.querySelectorAll('#draft-choices input')];
+  assert.deepEqual(options.map(box => box.value),['0-1','1-2','2-0']);
+  assert.ok(options.every(box => !box.checked));
+  assert.equal(get('#draft-add').disabled,true);
+  options[1].click();
+  options[2].click();
+  assert.equal(get('#draft-replace').disabled,true);
+  assert.equal(get('#draft-add').textContent,'Add 2 selected checks');
+  assert.equal(get('#progress').value,3);
+  assert.match(get('#dates').textContent,/2028-02-29/);
+  get('#draft-add').click();
+  assert.equal(get('#draft-review').hidden,true);
+  assert.equal(get('#draft-choices').childElementCount,0);
+  assert.equal(get('#progress').value,5);
+  assert.equal(get('#work-owner').value,'owner:Design');
+  assert.equal(get('#dates').textContent,'');
+  assert.match(get('#meeting-report').textContent,/2 newly confirmed · 0 reopened/);
+  assert.equal(files.length,1);
+  get('#draft-save').click();
+  local.sections[1].items[2].checked = true;
+  local.sections[2].items[0].checked = true;
+  assert.deepEqual(JSON.parse(await files[1].text),local);
+  await openDraft(p,await files[1].text);
+  assert.equal(get('#draft-additions').hidden,true);
+  assert.equal(get('#draft-match').hidden,true);
+});
+
+test('adding confirmations requires matching project details and checklist type', async t => {
+  const p = page(t);
+  const {get,fill,enter,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  get('#groups input').click();
+  get('#draft-save').click();
+  const text = await files[0].text;
+  get('#groups input').click();
+  for (const [name,value] of [['client','Other'],['project','site refresh'],['agency','Other'],['project','  '],['client','']]) {
+    fill();
+    const other = JSON.parse(text);
+    other.details[name] = value;
+    if (!value.trim()) enter(name,value);
+    await openDraft(p,JSON.stringify(other));
+    assert.equal(get('#draft-additions').hidden,true);
+    assert.equal(get('#draft-choices input'),null);
+    assert.equal(get('#draft-match').hidden,false);
+    assert.equal(get('#draft-replace').disabled,false);
+  }
+  fill();
+  enter('preset','webapp');
+  await openDraft(p,text);
+  assert.equal(get('#draft-additions').hidden,true);
+  assert.equal(get('#draft-choices input'),null);
+  assert.equal(get('#draft-add').disabled,true);
+  assert.equal(get('#progress').value,0);
+});
+
+test('selections are discarded on cancel, edits or new files and never change checks by themselves', async t => {
+  const p = page(t);
+  const {get,fill,enter,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  get('#groups input').click();
+  get('#draft-save').click();
+  const text = await files[0].text;
+  get('#groups input').click();
+  for (const interrupt of [() => get('#draft-cancel').click(), () => enter('owner','Team'), () => openDraft(p,'bad')]) {
+    await openDraft(p,text);
+    const choice = get('#draft-choices input');
+    assert.equal(choice.checked,false);
+    choice.click();
+    assert.equal(get('#draft-add').disabled,false);
+    choice.click();
+    assert.equal(get('#draft-replace').disabled,false);
+    choice.click();
+    await interrupt();
+    assert.equal(get('#draft-review').hidden,true);
+    assert.equal(get('#draft-add').disabled,true);
+    assert.equal(get('#draft-choices input'),null);
+    get('#draft-add').click();
+    assert.equal(get('#progress').value,0);
+  }
+});
+
 test('changing only the project type or losing an invalid date never reports an identical draft', async t => {
   const p = page(t);
   const {get,enter,w} = p;

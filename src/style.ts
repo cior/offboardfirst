@@ -18,6 +18,11 @@ form,article,#outputs,#draft,#agenda { background:var(--paper); padding:clamp(18
 #draft { margin-top:14px; overflow-wrap:anywhere }
 #draft .actions,#draft-status:not(:empty),#draft-summary { margin-top:12px }
 #draft-status { font-size:14px }
+#draft-additions,#draft-full { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:14px }
+#draft-full,#draft-choices legend { font-weight:650 }
+#draft-choices fieldset { min-width:0; margin:12px 0; padding:0; border:0 }
+#draft-choices legend { padding:0 }
+#draft-choices label { display:flex; gap:8px; margin-top:8px; cursor:pointer }
 #draft-impact,#draft-changes { font-size:14px; margin-top:10px }
 #draft-impact { font-weight:600 }
 #draft-list { padding:12px; background:#f3f5f0; border-radius:8px; margin-top:8px }

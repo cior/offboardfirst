@@ -13,6 +13,10 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const changes = byId('draft-changes') as HTMLDetailsElement;
   const list = byId('draft-list');
   const replace = byId('draft-replace') as HTMLButtonElement;
+  const additions = byId('draft-additions') as HTMLDetailsElement;
+  const match = byId('draft-match');
+  const choices = byId('draft-choices');
+  const add = byId('draft-add') as HTMLButtonElement;
   const {draftLimit:limit, draftFields:fields} = kit;
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
   const followUp = (section: Element, name: string) => section.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
@@ -82,12 +86,48 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   };
   form.addEventListener('reset', stopMeeting);
 
+  function sameProject(current: Draft, draft: Draft) {
+    return current.preset === draft.preset && ['client','project','agency'].every(name => {
+      const value = current.details[name]!.trim();
+      return (name === 'agency' || value !== '') && value === draft.details[name]!.trim();
+    });
+  }
+
+  function offerChecks(current: Draft, draft: Draft, count: number) {
+    if (!count) return;
+    if (!sameProject(current,draft)) {
+      match.hidden = false;
+      match.textContent = 'To add checks separately, enter a client and project name in both drafts. Client, project and agency must match exactly, including case.';
+      return;
+    }
+    additions.hidden = false;
+    byId('draft-additions-title').textContent = `Add confirmations only (${count} available)`;
+    draft.sections.forEach(({title,items},i) => {
+      const group = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = title;
+      group.append(legend);
+      items.forEach(({text,checked},j) => {
+        if (!checked || current.sections[i]!.items[j]!.checked) return;
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.autocomplete = 'off';
+        box.value = `${i}-${j}`;
+        label.append(box,text);
+        group.append(label);
+      });
+      if (group.childElementCount > 1) choices.append(group);
+    });
+  }
+
   function compareDraft(draft: Draft) {
     const current = snapshot();
     current.sections.forEach((section,i) => {
       if (!followUp(panel.children[i]!,'due').validity.valid) section.due = 'Invalid date';
     });
-    const {groups,reopened,cleared} = kit.draftChanges(current,draft,'preview');
+    const {groups,confirmed,reopened,cleared} = kit.draftChanges(current,draft,'preview');
+    offerChecks(current,draft,confirmed);
     const warnings = [];
     if (current.preset !== draft.preset) {
       warnings.push(`${kit.presets[current.preset].title} → ${kit.presets[draft.preset].title}. ` +
@@ -117,14 +157,19 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     pending = undefined;
     review.hidden = true;
     replace.disabled = true;
+    additions.open = false;
+    additions.hidden = match.hidden = add.disabled = true;
+    choices.replaceChildren();
+    add.textContent = 'Add selected checks';
     byId('draft-summary').textContent = '';
     impact.textContent = '';
     changes.open = false;
     list.replaceChildren();
     status.textContent = message;
   }
-  // An edit or reset also invalidates a read still in flight.
+  // Selecting proposed checks is local to the review until the user applies them.
   for (const event of ['input','change']) {
+    choices.addEventListener(event, e => e.stopPropagation());
     byId('editor').addEventListener(event, e => { if (e.target !== picker) clearReview(); });
   }
   form.addEventListener('reset', () => clearReview());
@@ -177,7 +222,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
         pending = draft;
         review.hidden = false;
         replace.disabled = false;
-        status.textContent = 'Check the draft before replacing your work.';
+        status.textContent = 'Review the draft before applying changes.';
       } catch {
         failed();
       }
@@ -187,6 +232,25 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   };
   byId('draft-cancel').onclick = () => {
     clearReview('Cancelled. Current work is unchanged.');
+    byId('draft-open').focus();
+  };
+  choices.onchange = () => {
+    const count = choices.querySelectorAll(':checked').length;
+    add.disabled = !count;
+    add.textContent = count ? `Add ${count} selected check${count === 1 ? '' : 's'}` : 'Add selected checks';
+    replace.disabled = count > 0;
+    status.textContent = count ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
+  };
+  add.onclick = () => {
+    if (!pending || !sameProject(snapshot(),pending)) return;
+    const selected = new Set(boxes(choices).filter(box => box.checked).map(box => box.value));
+    if (!selected.size) return;
+    for (const box of boxes(panel)) {
+      if (selected.has(box.value)) box.checked = true;
+    }
+    clearReview();
+    refresh();
+    status.textContent = `Added ${selected.size} check${selected.size === 1 ? '' : 's'}. Save a draft to keep your changes.`;
     byId('draft-open').focus();
   };
   replace.onclick = () => {

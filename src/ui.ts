@@ -323,12 +323,20 @@ export function buildUi() {
 <div id="draft-status" role="status"></div>
 <div id="draft-review" hidden>
 <p id="draft-summary"></p>
+<small id="draft-match" hidden></small>
+<details id="draft-additions" hidden>
+<summary id="draft-additions-title">Add confirmations only</summary>
+<small>Check that this is the same project. Select the tasks you can confirm. Your existing checks, project details and follow-ups stay as they are.</small>
+<div id="draft-choices"></div>
+<button id="draft-add" disabled>Add selected checks</button>
+</details>
+<p id="draft-full">Full replacement</p>
 <p id="draft-impact" aria-live="polite"></p>
 <details id="draft-changes">
-<summary>Review changes</summary>
+<summary>Review all changes</summary>
 <div id="draft-list"></div>
 </details>
-<small>Replacing clears current details, checks and follow-ups. Save them first if you need a copy.</small>
+<small>Replacing clears current details, checks, follow-ups and the meeting recap. Save your work first if you need a copy.</small>
 <div class="actions"><button id="draft-replace" disabled>Replace current work</button>
 <button id="draft-cancel">Cancel</button></div>
 </div>
