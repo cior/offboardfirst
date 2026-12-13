@@ -760,6 +760,11 @@ export function buildUi() {
 <small>Only work in this selection counts toward shared dates. Close this list before sharing your screen. Names stay out of both exports.</small>
 </details>
 <pre id="agenda-preview" hidden></pre>
+<details id="agenda-comparison" hidden>
+<summary>Changes since last calendar download (private)<span id="agenda-change-count"></span></summary>
+<small>Filters and unchecked drafts can hide events even when work is still open. Review changes manually in your calendar. Each download request starts a new comparison, even if you cancel it.</small>
+<pre id="agenda-changes"></pre>
+</details>
 <small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>
 <div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>
 <button id="agenda-calendar" disabled>Download agenda calendar (.ics)</button></div>

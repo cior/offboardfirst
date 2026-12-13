@@ -20,13 +20,23 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const preview = byId('agenda-preview');
   const copy = byId('copy-agenda') as HTMLButtonElement;
   const calendar = byId('agenda-calendar') as HTMLButtonElement;
+  const comparison = byId('agenda-comparison') as HTMLDetailsElement;
+  const report = byId('agenda-changes');
   const status = byId('agenda-status');
   const warning = byId('agenda-warning');
   let input = kit.agendaInput();
   let events: ReturnType<typeof kit.agenda>['events'] = [];
+  let lastDownload: typeof events | undefined;
   let calendarId = '';
   let generation = 0;
 
+  function compareCalendar(current?: typeof events) {
+    // A valid view with no dated work can still explain every previous event.
+    const changes = lastDownload && current && kit.eventChanges(lastDownload, current, ['Left view','Moved','Entered view']);
+    comparison.hidden = !changes;
+    byId('agenda-change-count').textContent = changes ? ` · ${changes.length}` : '';
+    report.textContent = changes ? changes.join('\n') || 'No calendar changes' : '';
+  }
   function render() {
     byId('agenda-overlaps').hidden = focus.value !== 'overlaps';
     const range = focus.value === 'range';
@@ -53,6 +63,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     preview.textContent = view?.text ?? '';
     preview.hidden = copy.disabled = !view;
     calendar.disabled = !events.length;
+    compareCalendar(view?.events);
     status.textContent = problem || (events.length
       ? `Agenda ready to review. Calendar includes ${events.length} event${events.length === 1 ? '' : 's'}.`
       : 'Agenda ready to review. No open sections have due dates in this view.');
@@ -65,6 +76,9 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     add.disabled = false;
     byId('agenda-count').textContent = '';
     events = [];
+    lastDownload = undefined;
+    comparison.open = false;
+    compareCalendar();
     calendarId = '';
     picker.value = more.value = revision.value = '';
     revision.onchange = null;
@@ -92,6 +106,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     if (!events.length || !kit.validDate(date.value)) return;
     calendarId ||= kit.calendarId();
     download(kit.calendar(events, calendarId), 'text/calendar', 'handoff-agenda.ics');
+    lastDownload = events;
+    compareCalendar(events);
     status.textContent = 'Calendar download requested. Import the file in your calendar app.';
   };
   date.oninput = date.onchange = through.oninput = through.onchange = render;
@@ -101,7 +117,10 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   function setReading(busy: boolean) {
     add.disabled = busy;
     for (const button of names.querySelectorAll('button')) button.disabled = busy;
-    if (busy) copy.disabled = calendar.disabled = true;
+    if (busy) {
+      copy.disabled = calendar.disabled = true;
+      compareCalendar();
+    }
   }
   function appendFile(number: number, filename: string, named: boolean) {
     const item = document.createElement('li');

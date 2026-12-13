@@ -3527,6 +3527,86 @@ test('refreshing one draft preserves filters, unchecked drafts and IDs across cl
   assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),ids);
 });
 
+test('agenda compares dates by draft and section across refreshes without exporting the history', async t => {
+  const editor = page(t);
+  const {get,w,fill,enter} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('due','2028-02-29');
+  enter('due','2028-03-01',1);
+  enter('owner','Private team',1);
+  enter('action','Private note',1);
+  get('#draft-save').click();
+  const first = await files[0].text;
+  await agendaPicker(editor)(first,first);
+  const panel = get('#agenda-comparison'), report = get('#agenda-changes');
+  const calendar = get('#agenda-calendar');
+  assert.equal(panel.hidden,true);
+  calendar.click();
+  assert.equal(panel.hidden,false);
+  assert.equal(panel.open,false);
+  assert.equal(report.textContent,'No calendar changes');
+  panel.open = true;
+  const updated = JSON.parse(first);
+  updated.sections[0].items.forEach(item => item.checked = true);
+  updated.sections[1].due = '2028-02-28';
+  updated.sections[3].due = '2028-02-29';
+  get('[aria-label="Refresh Draft 2"]').click();
+  await agendaPicker(editor,'#agenda-revision')(JSON.stringify(updated));
+  assert.equal(report.textContent,[
+    '- Left view · 2028-02-29 · Draft 2: Repository & asset transfer',
+    '- Moved · 2028-03-01 → 2028-02-28 · Draft 2: DNS, hosting & billing ownership',
+    '- Entered view · 2028-02-29 · Draft 2: Post-launch support & warranty',
+  ].join('\n'));
+  assert.equal(get('#agenda-change-count').textContent,' · 3');
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),get('#agenda-preview').textContent);
+  calendar.click();
+  assert.doesNotMatch(await files[2].text,/Draft 2: Repository|Left view|Moved|Entered view|Private/i);
+  assert.equal(report.textContent,'No calendar changes');
+  get('[aria-label="Refresh Draft 2"]').click();
+  await agendaPicker(editor,'#agenda-revision')(first);
+  assert.match(report.textContent,/Moved · 2028-02-28 → 2028-03-01/);
+});
+
+test('agenda comparison distinguishes an empty view from invalid input and forgets replaced files', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const choose = agendaPicker(editor), add = agendaPicker(editor,'#agenda-more');
+  await choose(first);
+  const panel = get('#agenda-comparison'), report = get('#agenda-changes');
+  const calendar = get('#agenda-calendar'), focus = get('#agenda-focus');
+  calendar.click();
+  await add(first);
+  assert.match(report.textContent,/Entered view .*Draft 2/);
+  get('#agenda-names input').click();
+  assert.match(report.textContent,/Left view .*Draft 1/);
+  focus.value = 'shared';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.equal(calendar.disabled,true);
+  const empty = '- Left view · 2028-02-29 · Draft 1: Repository & asset transfer';
+  assert.equal(report.textContent,empty);
+  const second = get('#agenda-names input[value="2"]');
+  second.click();
+  assert.equal(panel.hidden,true);
+  assert.equal(report.textContent,'');
+  second.click();
+  assert.equal(report.textContent,empty);
+  const pending = add('invalid');
+  assert.equal(panel.hidden,true);
+  await pending;
+  assert.equal(report.textContent,empty);
+  panel.open = true;
+  await choose(first);
+  assert.equal(panel.hidden,true);
+  assert.equal(panel.open,false);
+  assert.equal(report.textContent,'');
+});
+
 test('refresh never widens a selected owner filter when work changes hands', async t => {
   const editor = page(t);
   const {get,w,fill,enter} = editor;

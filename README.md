@@ -472,6 +472,10 @@ Under **Plan a meeting across saved drafts**, choose the latest draft for each p
 
 Event titles use the agenda's draft numbers, such as `Draft 2: Repository & asset transfer`. Check **Show filenames (private)** to match numbers to projects. Filenames, client details, owners, notes and task wording stay out of the calendar.
 
+After downloading, refresh a draft or change a filter and open **Changes since last calendar download (private)**. **Moved** shows both dates for the same draft and section. **Entered view** and **Left view** show events that appear in only one version. For example, unchecking Draft 2 moves its events out of view even if the work is still open. Check your filters before editing an imported calendar.
+
+The comparison stays out of the copied agenda and calendar file. Each agenda calendar download request starts a new comparison, even if you cancel the download. Clearing or replacing the draft list or reloading the page forgets the comparison.
+
 To create the same kind of calendar from the command line, pass the drafts in the same order as your agenda.
 
 ```sh
