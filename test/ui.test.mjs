@@ -3601,6 +3601,94 @@ test('excluding a snapshot updates warnings, shared dates and exports without ch
   assert.equal(get('#agenda-names input'),null);
 });
 
+test('private workload counts distinct drafts and open sections without changing exports', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Private <b>team</b>');
+  enter('due','2028-02-28');
+  enter('owner','  Private <b>team</b>  ',1);
+  enter('due','2028-02-29',1);
+  get('#draft-save').click();
+  const first = JSON.parse(await files[0].text);
+  first.sections[1].items.forEach(item => item.checked = true);
+  first.sections[1].action = 'Private reminder';
+  const second = structuredClone(first);
+  second.details.project = 'Second project';
+  second.sections[0].due = '2028-03-01';
+  second.sections[1].action = '';
+  second.sections[2].owner = 'Private <b>Team</b>';
+  const date = get('#agenda-date');
+  date.value = '2028-02-29';
+  await agendaPicker(editor)(JSON.stringify(first),JSON.stringify(second));
+  const table = get('#agenda-workload');
+  const rows = () => Array.from(table.querySelectorAll('tbody tr'), row =>
+    Array.from(row.cells, cell => cell.textContent));
+  assert.equal(get('#agenda-owners').open,false);
+  get('#agenda-owners').open = true;
+  assert.equal(table.hidden,false);
+  assert.equal(table.querySelector('b'),null);
+  assert.deepEqual(rows(),[
+    ['Owner · Private <b>team</b>','2','3','1','1','1','0'],
+    ['Unassigned','2','3','0','0','0','3'],
+    ['Owner · Private <b>Team</b>','1','1','0','0','0','1'],
+  ]);
+  get('#copy-agenda').click();
+  get('#agenda-csv').click();
+  get('#agenda-calendar').click();
+  const copied = w.getSelection().toString();
+  assert.match(copied,/7 open sections/);
+  for (const text of [copied,await files[1].text,await files[2].text]) {
+    assert.doesNotMatch(text,/Private|Unassigned|Open sections by owner/);
+  }
+  date.value = '2028-03-01';
+  date.dispatchEvent(new w.Event('input'));
+  assert.deepEqual(rows()[0].slice(1),['2','3','2','1','0','0']);
+  get('#agenda-names input').click();
+  const section = get('#agenda-section');
+  section.value = 'transfer';
+  section.dispatchEvent(new w.Event('change'));
+  assert.deepEqual(rows(),[['Owner · Private <b>team</b>','1','1','0','1','0','0']]);
+  get('#agenda-clear').click();
+  assert.equal(table.hidden,true);
+  assert.deepEqual(rows(),[]);
+});
+
+test('workload follows shared dates across different owners, refresh and undo', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const other = JSON.parse(first);
+  other.details.project = 'Second project';
+  other.sections[0].owner = 'Billing';
+  get('#agenda-focus').value = 'shared';
+  await agendaPicker(editor)(first,JSON.stringify(other));
+  const table = get('#agenda-workload');
+  const owners = () => Array.from(table.querySelectorAll('tbody th'), cell => cell.textContent);
+  assert.deepEqual(owners(),['Owner · Design','Owner · Billing']);
+  const select = get('#agenda-owner');
+  select.selectedIndex = 2;
+  select.dispatchEvent(new w.Event('change'));
+  assert.equal(table.hidden,true);
+  assert.deepEqual(owners(),[]);
+  get('[aria-label="Refresh Draft 2"]').click();
+  other.sections[0].owner = 'Design';
+  const pending = agendaPicker(editor,'#agenda-revision')(JSON.stringify(other));
+  assert.equal(table.hidden,true);
+  await pending;
+  assert.deepEqual(owners(),['Owner · Design']);
+  assert.equal(table.querySelector('tbody td').textContent,'2');
+  get('#agenda-undo').click();
+  assert.deepEqual(owners(),[]);
+  assert.equal(table.hidden,true);
+});
+
 test('private owner selection follows draft exclusions, preserves event IDs and clears on new files', async t => {
   const editor = page(t);
   const {get,w,enter} = editor;

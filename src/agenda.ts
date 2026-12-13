@@ -23,6 +23,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const owners = byId('agenda-owners') as HTMLDetailsElement;
   const owner = byId('agenda-owner') as HTMLSelectElement;
   const ownerStatus = byId('agenda-owner-status');
+  const workload = byId('agenda-workload');
+  const body = workload.querySelector('tbody')!;
   const preview = byId('agenda-preview');
   const copy = byId('copy-agenda') as HTMLButtonElement;
   const csv = byId('agenda-csv') as HTMLButtonElement;
@@ -55,6 +57,25 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     byId('agenda-change-count').textContent = changes ? ` · ${changes.length}` : '';
     report.textContent = changes ? changes.join('\n') || 'No calendar changes' : '';
   }
+  function showWorkload(agenda?: Agenda) {
+    body.replaceChildren();
+    const groups = agenda?.byOwner() ?? [];
+    workload.hidden = !groups.length;
+    if (!groups.length) return;
+    const labels = new Map(Array.from(owner.options, option => [option.value,option.textContent]));
+    for (const {id,drafts,sections,overdue,dueToday,upcoming,undated} of groups) {
+      const row = body.insertRow();
+      const heading = document.createElement('th');
+      heading.scope = 'row';
+      const name = document.createElement('bdi');
+      name.textContent = labels.get(String(id))!;
+      heading.append(name);
+      row.append(heading);
+      for (const count of [drafts,sections,overdue,dueToday,upcoming,undated]) {
+        row.insertCell().textContent = String(count);
+      }
+    }
+  }
   function render() {
     byId('agenda-overlaps').hidden = focus.value !== 'overlaps';
     const range = focus.value === 'range';
@@ -78,6 +99,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
       focus:focus.value, section:section.value || undefined, excluded, through:through.value, ownerId,
     });
     const events = view?.events ?? [];
+    showWorkload(view);
     preview.textContent = view?.text ?? '';
     preview.hidden = copy.disabled = csv.disabled = !view;
     calendar.disabled = !events.length;
@@ -106,6 +128,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     owners.hidden = true;
     owners.open = false;
     owner.replaceChildren();
+    showWorkload();
     ownerStatus.textContent = '';
     warning.textContent = preview.textContent = status.textContent = '';
     key.hidden = preview.hidden = copy.disabled = csv.disabled = calendar.disabled = true;
@@ -208,6 +231,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     for (const button of names.querySelectorAll('button')) button.disabled = busy;
     if (busy) {
       view = undefined;
+      showWorkload();
       copy.disabled = csv.disabled = calendar.disabled = true;
       compareCalendar();
     }

@@ -247,7 +247,9 @@ node dist/cli.js calendar --draft site.json --draft app.json --focus shared --ou
 
 After choosing drafts, expand **Filter by owner (private)**. Pick an owner to see their open sections across projects, or **Unassigned** to find work that still needs an owner. Close the filter and filename list before sharing your screen. The agenda says **Selected owner** or **Unassigned** and shows how many open sections matched. All agenda exports omit the name.
 
-For example, use **Due by meeting date** with **Unassigned** to find deadlines that need someone to take them on today. Or download a calendar of one team’s deadlines for the week.
+Leave **Owner across drafts** on **All sections** to compare teams in the private table. For example, if Design has two overdue sections in one draft and an undated section in another, its row shows 2 drafts, 3 sections, 2 overdue and 1 undated. Each section counts once, even if several checks remain. **Due today** means the meeting date.
+
+The table follows the current agenda filters and disappears when no sections match. Work without an owner has its own **Unassigned** row. Use **Due by meeting date** with **Unassigned** to find deadlines that need someone to take them on today. The table stays out of the copied agenda, CSV and calendar.
 
 ```sh
 node dist/cli.js agenda --draft site.json --draft app.json --unassigned --focus due

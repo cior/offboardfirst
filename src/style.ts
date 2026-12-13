@@ -84,6 +84,12 @@ input:checked+span { color:var(--sub); text-decoration:line-through }
 #agenda-warning:not(:empty),#move-warning:not(:empty) { margin-top:14px; padding:12px; background:#fff3d6; color:#603c09; border-radius:8px }
 #move-warning:not(:empty) { white-space:pre-line; margin-bottom:14px }
 #agenda-status { margin-top:6px; font-size:14px }
+#agenda-workload { margin-top:14px; overflow-x:auto; font-size:14px }
+#agenda-workload table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums }
+#agenda-workload caption { text-align:left; padding-bottom:8px; font-weight:600 }
+#agenda-workload thead { background:#f3f5f0 }
+#agenda-workload :is(th,td) { padding:8px; text-align:right; border-bottom:1px solid var(--line) }
+#agenda-workload th:first-child { text-align:left; min-width:9rem; overflow-wrap:anywhere }
 #hint { color:var(--sub); margin-top:10px }
 textarea { resize:vertical; min-height:250px; padding:18px; margin:16px 0; line-height:1.55 }
 #move-days-off { min-height:0; padding:10px; margin:6px 0 }

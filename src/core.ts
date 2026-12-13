@@ -413,9 +413,25 @@ export function createKit() {
     } else if (focus !== 'all') {
       throw new Error('Choose all, due, range, gaps, items-only, last-section, shared or overlaps for --focus.');
     }
-    const overdue = rows.filter(row => row.date && row.date < today).length;
-    const dueToday = rows.filter(row => row.date === today).length;
-    const undated = rows.filter(row => !row.date).length;
+    function totals(items: typeof rows) {
+      const overdue = items.filter(row => row.date && row.date < today).length;
+      const dueToday = items.filter(row => row.date === today).length;
+      const undated = items.filter(row => !row.date).length;
+      return {overdue, dueToday, undated, upcoming:items.length - overdue - dueToday - undated};
+    }
+    function byOwner() {
+      // Group after filtering. A shared deadline can involve several different owners.
+      const groups = new Map<number, typeof rows>();
+      for (const row of rows) {
+        const group = groups.get(row.ownerId) ?? [];
+        group.push(row);
+        groups.set(row.ownerId,group);
+      }
+      return Array.from(groups, ([id,items]) => ({
+        id, drafts:new Set(items.map(row => row.draft)).size, sections:items.length, ...totals(items),
+      }));
+    }
+    const {overdue, dueToday, undated} = totals(rows);
     const period = focus === 'range' ? `Due ${today} through ${through}` : today;
     const lines = [
       `Handoff agenda · ${period}${label}${sectionLabel}${ownerLabel}`,
@@ -443,7 +459,7 @@ export function createKit() {
     // Closing or reopening a section must not change another event's identity.
     const events = rows.filter(row => row.date).map(({draft,date,title,index}) =>
       ({index:`${draft}-${index}`, summary:`Draft ${draft}: ${title}`, due:date}));
-    return {text:lines.join('\n'), events, csv};
+    return {text:lines.join('\n'), events, csv, byOwner};
   }
 
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {

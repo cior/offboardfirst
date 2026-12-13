@@ -815,6 +815,14 @@ export function buildUi() {
 <label>Owner across drafts
 <select id="agenda-owner" autocomplete="off"></select></label>
 <small>Only work in this selection counts toward shared dates. Close this list before sharing your screen. Names stay out of all exports.</small>
+<div id="agenda-workload" hidden tabindex="0" role="region" aria-label="Workload by owner">
+<table>
+<caption>Open sections by owner in this view · relative to the meeting date</caption>
+<thead><tr><th scope="col">Owner</th><th scope="col">Drafts</th><th scope="col">Sections</th>
+<th scope="col">Overdue</th><th scope="col">Due today</th><th scope="col">Upcoming</th><th scope="col">Undated</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
 </details>
 <pre id="agenda-preview" hidden></pre>
 <details id="agenda-comparison" hidden>
