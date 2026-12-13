@@ -172,6 +172,19 @@ node dist/cli.js agenda --draft site.json --draft app.json --focus shared
 node dist/cli.js calendar --draft site.json --draft app.json --focus shared --out shared-dates.ics
 ```
 
+### Plan one team’s handoffs across projects
+
+After choosing drafts, expand **Filter by owner (private)**. Pick an owner to see their open sections across projects, or **Unassigned** to find work that still needs an owner. Close the filter and filename list before sharing your screen. The agenda says **Selected owner** or **Unassigned** and shows how many open sections matched. Neither export includes the name.
+
+For example, use **Due by meeting date** with **Unassigned** to find deadlines that need someone to take them on today. Or download a calendar of one team’s deadlines for the week.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --unassigned --focus due
+node dist/cli.js calendar --draft site.json --draft app.json --owner "Design team" --focus range --as-of 2028-02-28 --through 2028-03-03 --out team.ics
+```
+
+Names are case-sensitive and ignore spaces at either end. The owner filter runs first, so **Dates shared across drafts** requires matching work in at least two included drafts for that selection. The list keeps owners from excluded drafts so you can include those drafts again. Choosing new files resets the owner filter. Use the offline page to keep names out of shell history.
+
 ### Plan one week of handoffs
 
 Set **Meeting date** to Monday, choose **Due from meeting date through…** and set **Through (inclusive)** to Friday. The agenda and calendar show only open sections due that workweek. Earlier overdue work and sections without dates stay out of both exports. Use the same date twice to plan a single day.

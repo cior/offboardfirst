@@ -629,6 +629,12 @@ export function buildUi() {
 <small>Uncheck a draft to leave it out of the agenda and calendar. Draft numbers stay the same.</small>
 <ul id="agenda-names"></ul>
 </details>
+<details id="agenda-owners" hidden>
+<summary>Filter by owner (private)<span id="agenda-owner-status"></span></summary>
+<label>Owner across drafts
+<select id="agenda-owner" autocomplete="off"></select></label>
+<small>Only work in this selection counts toward shared dates. Close this list before sharing your screen. Names stay out of both exports.</small>
+</details>
 <pre id="agenda-preview" hidden></pre>
 <small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>
 <div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>

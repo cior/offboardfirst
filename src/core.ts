@@ -222,7 +222,7 @@ export function createKit() {
   }
 
   function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
-                      ownerDates?: Map<string, number>) {
+                      owners?: Map<string, number>) {
     // Only fixed labels, counts and valid dates belong in the shared update.
     return openSections(key, checked, followUps).map(({index, title, remaining, owner, action, due}) => {
       const date = validDate(due) ? due : '';
@@ -230,14 +230,14 @@ export function createKit() {
       if (remaining.length) parts.push(`${remaining.length} unchecked`);
       if (action) parts.push('Open items');
       if (!owner) parts.push('Needs owner');
-      // Match the owner filter's exact trimmed spelling. Only a number leaves the file reader.
-      let ownerDate: number | undefined;
-      if (ownerDates && date && owner) {
-        const pair = JSON.stringify([date, followUps[index]!.owner.trim()]);
-        ownerDate = ownerDates.get(pair) ?? ownerDates.size + 1;
-        ownerDates.set(pair, ownerDate);
+      // Keep exact trimmed names in the private selector, never in report rows.
+      let ownerId = 0;
+      if (owners && owner) {
+        const name = followUps[index]!.owner.trim();
+        ownerId = owners.get(name) ?? owners.size + 1;
+        owners.set(name, ownerId);
       }
-      return {date, title, needsOwner: !owner, ownerDate, text: parts.join(' · ')};
+      return {date, title, needsOwner: !owner, ownerId, text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -265,13 +265,13 @@ export function createKit() {
     return key !== undefined && key === projectKey(draft);
   }
 
-  // Keep names local to file selection. Only numbered groups and report rows reach the page.
+  // Keep project names local to file selection and the owner key separate from report rows.
   function agendaInput() {
     const groups: ReturnType<typeof statusRows>[] = [];
     const projects = new Map<string, number[]>();
-    const ownerDates = new Map<string, number>();
+    const owners = new Map<string, number>();
     function add(draft: Draft) {
-      const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections, ownerDates));
+      const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections, owners));
       const key = projectKey(draft);
       if (!key) return;
       const numbers = projects.get(key) ?? [];
@@ -281,7 +281,7 @@ export function createKit() {
     function matches() {
       return [...projects.values()].filter(numbers => numbers.length > 1);
     }
-    return {add, groups, matches};
+    return {add, groups, matches, owners};
   }
   function agendaWarning(matches: number[][], excluded: ReadonlySet<number> = new Set()) {
     const active = matches.map(numbers => numbers.filter(n => !excluded.has(n))).filter(numbers => numbers.length > 1);
@@ -290,29 +290,35 @@ export function createKit() {
     return active.map(numbers => `Drafts ${list.format(numbers.map(String))} may belong to the same project.`).join(' ') +
       ' Each draft counts separately. Check that you selected only the latest file per project.';
   }
-  function agenda(groups: ReturnType<typeof statusRows>[], today: string, focus = 'all',
-                  excluded: ReadonlySet<number> = new Set(), through?: string) {
+  function agenda(groups: ReturnType<typeof statusRows>[], today: string, options: {
+    focus?: string; excluded?: ReadonlySet<number>; through?: string; ownerId?: number;
+  } = {}) {
+    const {focus = 'all', excluded = new Set<number>(), through, ownerId} = options;
     // Assign numbers and event IDs before exclusions. Only included drafts can share a deadline.
     const count = groups.length - excluded.size;
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
       .sort(byDeadline).map((row,index) => ({...row,index}))
       .filter(row => !excluded.has(row.draft));
-    let rows = all, label = '';
+    // Limit the pool before finding shared dates so hidden owners cannot create matches.
+    const pool = ownerId === undefined ? all : all.filter(row => row.ownerId === ownerId);
+    const ownerLabel = ownerId === undefined ? '' : ownerId === 0 ? ' · Unassigned' : ' · Selected owner';
+    let rows = pool, label = '';
     if (focus === 'due') {
       label = ' · Overdue or due today';
-      rows = all.filter(row => row.date && row.date <= today);
+      rows = pool.filter(row => row.date && row.date <= today);
     } else if (focus === 'range') {
       if (!through || !validDate(through)) throw new Error('Use --through YYYY-MM-DD with --focus range.');
       if (through < today) throw new Error('--through cannot be earlier than the start date.');
-      rows = all.filter(row => row.date >= today && row.date <= through);
+      rows = pool.filter(row => row.date >= today && row.date <= through);
     } else if (focus === 'gaps') {
       label = ' · Missing owner or date';
-      rows = all.filter(row => row.needsOwner || !row.date);
+      rows = pool.filter(row => row.needsOwner || !row.date);
     } else if (focus === 'shared' || focus === 'overlaps') {
       label = focus === 'shared' ? ' · Dates shared across drafts' : ' · Same owner and date across drafts';
-      const keyFor = (row: typeof all[number]) => focus === 'shared' ? row.date : row.ownerDate;
-      const draftsByKey = new Map<string | number, Set<number>>();
-      for (const row of all) {
+      const keyFor = (row: typeof pool[number]) => focus === 'shared' ? row.date :
+        row.date && row.ownerId ? `${row.date}/${row.ownerId}` : '';
+      const draftsByKey = new Map<string, Set<number>>();
+      for (const row of pool) {
         const key = keyFor(row);
         if (!key) continue;
         const drafts = draftsByKey.get(key) ?? new Set<number>();
@@ -320,11 +326,11 @@ export function createKit() {
         draftsByKey.set(key,drafts);
       }
       // Number only visible matches, in order of appearance in the agenda.
-      const numbers = new Map<string | number, number>();
+      const numbers = new Map<string, number>();
       for (const [key, drafts] of draftsByKey) {
         if (drafts.size >= 2) numbers.set(key, numbers.size + 1);
       }
-      rows = all.flatMap(row => {
+      rows = pool.flatMap(row => {
         const key = keyFor(row);
         const number = key && numbers.get(key);
         if (!number) return [];
@@ -337,10 +343,11 @@ export function createKit() {
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;
     const undated = rows.filter(row => !row.date).length;
+    const period = focus === 'range' ? `Due ${today} through ${through}` : today;
     const lines = [
-      focus === 'range' ? `Handoff agenda · Due ${today} through ${through}` : `Handoff agenda · ${today}${label}`,
+      `Handoff agenda · ${period}${label}${ownerLabel}`,
       `${count} draft${count === 1 ? '' : 's'} · ` +
-        (focus === 'all' ? '' : `Showing ${rows.length} of `) +
+        (focus === 'all' && ownerId === undefined ? '' : `Showing ${rows.length} of `) +
         `${all.length} open section${all.length === 1 ? '' : 's'}` +
         (focus === 'range' ? '' : ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`),
     ];

@@ -8,8 +8,8 @@ const help = `offboardfirst — offline project handoffs
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst work --draft FILE [--owner NAME | --unassigned] [--format text|markdown] --out FILE
-  offboardfirst agenda --draft FILE [--draft FILE ...] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
-  offboardfirst calendar --draft FILE [--draft FILE ...] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
+  offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
+  offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
@@ -23,6 +23,7 @@ Status summarizes a saved draft as of today or a chosen date.
 Agenda numbers drafts in input order and lists open sections by deadline.
 Calendar saves dated open sections as all-day events numbered by draft.
 Both commands warn on stderr when multiple files appear to describe one project.
+Both accept --owner NAME or --unassigned before applying any focus filter.
 Both default to --focus all. Use --focus due for work due on or before the meeting date.
 Use --focus range --through YYYY-MM-DD for deadlines from the meeting date through that day, inclusive.
 Use --as-of YYYY-MM-DD to set the meeting date (default today). Calendar accepts it only for due or range.
@@ -42,8 +43,8 @@ const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
   work: ['draft', 'owner', 'unassigned', 'format', 'out'],
-  agenda: ['draft', 'as-of', 'through', 'focus', 'out'],
-  calendar: ['draft', 'as-of', 'through', 'focus', 'out'],
+  agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
+  calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   compare: ['before', 'after', 'out'],
   handout: ['draft', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
@@ -104,6 +105,8 @@ function main([command, ...args]: string[]) {
     writeFileSync(path, text, {flag: 'wx', mode: 0o600});
     console.log(`Wrote ${path}`);
   }
+  if (flags.has('owner') && flags.has('unassigned')) throw new Error('Choose either --owner or --unassigned.');
+  const owner = flags.has('unassigned') ? '' : flags.get('owner')?.trim();
   const kit = createKit();
   if (command === 'audit') return output(kit.audit());
   if (multiple) {
@@ -120,7 +123,9 @@ function main([command, ...args]: string[]) {
     const input = kit.agendaInput();
     drafts.forEach((path,i) => input.add(readDraft(path, kit, `Draft ${i + 1}`, seen)));
     const meetingDate = kit.reportDate(flags.get('as-of'));
-    const {text,events} = kit.agenda(input.groups, meetingDate, focus, undefined, flags.get('through'));
+    // Unknown names must match nothing, not fall back to all owners.
+    const ownerId = owner === undefined ? undefined : owner === '' ? 0 : input.owners.get(owner) ?? -1;
+    const {text,events} = kit.agenda(input.groups, meetingDate, {focus, through:flags.get('through'), ownerId});
     const warning = kit.agendaWarning(input.matches());
     if (warning) console.warn(warning);
     if (command === 'calendar') {
@@ -142,8 +147,6 @@ function main([command, ...args]: string[]) {
     required('out');
     const format = flags.get('format') ?? 'text';
     if (format !== 'text' && format !== 'markdown') throw new Error('Choose --format text or markdown.');
-    if (flags.has('owner') && flags.has('unassigned')) throw new Error('Choose either --owner or --unassigned.');
-    const owner = flags.has('unassigned') ? '' : flags.get('owner')?.trim();
     const draft = readDraft(required('draft'), kit);
     const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, owner, format);
     if (!work) throw new Error('No open work for this selection.');

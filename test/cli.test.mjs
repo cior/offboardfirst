@@ -509,3 +509,45 @@ test('agenda matching requires named projects and keeps distinct identities sepa
   }
   assert.equal(kit.agendaWarning(input.matches()),'');
 });
+
+test('owner filters narrow agendas before date matching and never export the name', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const first = draft('website'), second = draft('webapp');
+  const day = '2028-02-29';
+  Object.assign(first.sections[0],{owner:' Private team ',due:day});
+  first.sections[1].owner = 'Private team';
+  Object.assign(second.sections[0],{owner:'private team',due:day});
+  Object.assign(second.sections[1],{owner:'Private team',due:'2028-03-01',action:'Private note'});
+  second.sections[1].items.forEach(item => item.checked = true);
+  Object.assign(second.sections[2],{owner:'   ',due:day});
+  const args = [first,second].flatMap((file,i) => {
+    const path = join(dir,`draft-${i}.json`);
+    writeFileSync(path,JSON.stringify(file));
+    return ['--draft',path];
+  });
+  const owner = ['--owner','  Private team '];
+  function report(...flags) {
+    const result = run('agenda',...args,'--as-of',day,...flags);
+    assert.equal(result.status,0,result.stderr);
+    assert.doesNotMatch(result.stdout + result.stderr,/private/i);
+    return result.stdout;
+  }
+  assert.match(report(...owner),/Selected owner\n2 drafts · Showing 3 of 8 open sections · 0 overdue · 1 due today · 1 undated/);
+  assert.match(report(...owner,'--focus','range','--through','2028-03-01'),/Selected owner\n.*Showing 2 of 8.*\n- Draft 1 .*\n- Draft 2 .*Open items/);
+  assert.match(report(...owner,'--focus','shared'),/No matching open sections/);
+  assert.match(report('--unassigned'),/Unassigned\n.*Showing 4 of 8.*\n- Draft 2 · Due today .*Needs owner/);
+  assert.match(report('--owner','Private unknown'),/No matching open sections/);
+  const out = join(dir,'team.ics');
+  for (const flags of [['--owner','Private unknown'],[...owner,'--unassigned'],['--owner','  ']]) {
+    const result = run('calendar',...args,...flags,'--out',out);
+    assert.equal(result.status,2);
+    assert.doesNotMatch(result.stderr,/private/i);
+    assert.equal(existsSync(out),false);
+  }
+  const result = run('calendar',...args,...owner,'--out',out);
+  assert.equal(result.status,0,result.stderr);
+  const events = readFileSync(out,'utf8');
+  assert.doesNotMatch(events,/private/i);
+  assert.deepEqual(events.match(/^DTSTART.+$/gm),['DTSTART;VALUE=DATE:20280229','DTSTART;VALUE=DATE:20280301']);
+});
