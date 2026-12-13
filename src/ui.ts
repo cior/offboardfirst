@@ -555,6 +555,11 @@ export function buildUi() {
 <input hidden type="file" id="draft-file" accept=".json,application/json">
 </div>
 <div id="draft-status" role="status"></div>
+<details id="draft-edits" hidden>
+<summary>Review unsaved changes</summary>
+<small>Changes since you last saved or opened a draft, or since you started. Names and note text stay out of this list.</small>
+<pre id="draft-edit-list"></pre>
+</details>
 <details id="draft-undo" hidden>
 <summary>Undo last draft selection</summary>
 <small>Restore these entries together. Editing any of them clears this option. Other changes stay in place.</small>

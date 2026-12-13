@@ -171,13 +171,20 @@ export function createKit() {
   }
 
   // The page previews a replacement. A report describes the same changes after the fact.
-  function draftChanges(before: Draft, after: Draft, mode: 'preview' | 'report') {
+  function draftChanges(before: Draft, after: Draft, mode: 'preview' | 'report' | 'unsaved') {
     const sameType = before.preset === after.preset;
     if (!sameType && mode === 'report') throw new Error('Choose two drafts of the same project type.');
     const verbs = mode === 'preview'
       ? {add:'Add', clear:'Clear', change:'Change', confirm:'Confirm', reopen:'Reopen'}
       : {add:'Added', clear:'Cleared', change:'Changed', confirm:'Confirmed', reopen:'Reopened'};
     const groups: {title:string; rows:string[]}[] = [];
+    if (!sameType && mode === 'unsaved') {
+      const progress = (draft: Draft) => `${presets[draft.preset].title} (${checkedItems(draft).size} confirmed)`;
+      groups.push({title:'Project type',rows:[
+        `${progress(before)} → ${progress(after)}`,
+        'Individual checks differ across project types and are not compared.',
+      ]});
+    }
     let confirmed = 0, reopened = 0, cleared = 0;
     let closedSections = 0, reopenedSections = 0;
     // Use the same definition as the open work list, including note-only sections.

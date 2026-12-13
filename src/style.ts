@@ -32,7 +32,7 @@ form,article,#outputs,#draft,#agenda { background:var(--paper); padding:clamp(18
 #draft-options fieldset { min-width:0; margin:12px 0; padding:0; border:0 }
 #draft-options legend { padding:0 }
 #draft-options label { display:flex; gap:8px; margin-top:8px; cursor:pointer }
-#draft-impact,#draft-changes,#draft-undo { font-size:14px; margin-top:10px }
+#draft-impact,#draft-changes,#draft-edits,#draft-undo { font-size:14px; margin-top:10px }
 #draft-impact { font-weight:600 }
 #draft-list { padding:12px; background:#f3f5f0; border-radius:8px; margin-top:8px }
 #draft-list ul { margin:4px 0 0; padding-left:18px }

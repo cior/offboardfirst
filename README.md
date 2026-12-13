@@ -53,7 +53,9 @@ Under **Project details**, expand **Save or open a draft** and choose **Save dra
 
 Look for **Unsaved changes** beside the draft controls after editing the project type, details, checks or follow-ups. The page compares your work with the last draft you opened or exported, starting with a blank handoff. Undo those edits and the label disappears. Exporting Markdown or a handout leaves the label in place.
 
-While the label is visible, the page asks your browser to warn you before you close, reload or navigate away. Browsers can skip the warning. **Save draft** clears the label when the download starts, even if you cancel it. Check that the file arrived before leaving. The meeting recap and agenda are separate from the draft and don't trigger this warning.
+Expand **Review unsaved changes** to see which checks changed, which fields you edited and where deadlines moved. For example, if you filter open work to Design, the review still shows a billing deadline you moved from Friday to Monday. It includes task wording and dates but leaves out names and note text. After a project type change, it shows confirmation counts for each type because individual tasks can differ.
+
+While the label is visible, the page asks your browser to warn you before you close, reload or navigate away. Browsers can skip the warning. **Save draft** clears the label and review when the download starts, even if you cancel it. Check that the file arrived before leaving. The meeting recap and agenda are separate from the draft and don't trigger this warning.
 
 Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. Under **Full replacement**, the preview flags checks and sections that would reopen and fields that would be cleared. Expand **Review all changes** to see which sections would close or reopen, even if the confirmed count stays the same. The list shows individual tasks, old and new due dates and changed fields without repeating names or notes.
 

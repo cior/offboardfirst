@@ -2708,7 +2708,69 @@ function assertUnsaved({w,get}, expected) {
   w.dispatchEvent(event);
   assert.equal(event.defaultPrevented,expected);
   assert.equal(get('#draft-unsaved').hidden,!expected);
+  assert.equal(get('#draft-edits').hidden,!expected);
+  assert.equal(Boolean(get('#draft-edit-list').textContent),expected);
 }
+
+test('unsaved review shows changes outside the owner filter and keeps its own starting point', t => {
+  const editor = page(t);
+  const {get,enter,fill,filterWork,w} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('owner','Billing',1);
+  enter('due','2028-02-29',1);
+  get('#groups input').click();
+  get('#draft-save').click();
+  filterWork('Owner · Design');
+  enter('due','2028-03-01',1);
+  get('#meeting-start').click();
+  get('#groups input').click();
+  enter('owner','Finance',1);
+  enter('action','Check invoice',1);
+  enter('contact','Private desk');
+  get('#draft-edits summary').click();
+  const list = get('#draft-edit-list');
+  assert.match(list.textContent,/Project details\n- Added support contact/);
+  assert.match(list.textContent,/Reopened · Hand over the CMS/);
+  assert.match(list.textContent,/DNS, hosting & billing ownership\n- Changed owner\n- Added open items/);
+  assert.match(list.textContent,/Due date · 2028-02-29 → 2028-03-01/);
+  assert.doesNotMatch(list.textContent,/Acme|Design|Billing|Finance|invoice|Private desk/);
+  assert.doesNotMatch(get('#meeting-report').textContent,/Due date/);
+  enter('due','10000-01-01',1);
+  get('#draft-save').click();
+  assert.equal(files.length,1);
+  assert.match(list.textContent,/Due date · 2028-02-29 → Invalid date/);
+  enter('due','2028-02-29',1);
+  assert.doesNotMatch(list.textContent,/Due date/);
+  assert.ok(get('#draft-edits').open);
+  get('#draft-save').click();
+  assertUnsaved(editor,false);
+  assert.equal(get('#draft-edits').open,false);
+  assert.match(get('#meeting-report').textContent,/Due date · 2028-03-01 → 2028-02-29/);
+});
+
+test('unsaved review compares counts across types and resumes task comparison on switching back', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  captureDownloads(w);
+  get('#groups input').click();
+  enter('action','Send logo');
+  get('#draft-save').click();
+  enter('preset','webapp');
+  const list = get('#draft-edit-list');
+  assert.match(list.textContent,/Website \(1 confirmed\) → Web app \(0 confirmed\)/);
+  assert.match(list.textContent,/Cleared open items/);
+  get('#groups input').click();
+  assert.match(list.textContent,/Web app \(1 confirmed\)/);
+  assert.doesNotMatch(list.textContent,/CMS|deployment runbook|Send logo/);
+  enter('preset','website');
+  assert.match(list.textContent,/Reopened · Hand over the CMS/);
+  assert.doesNotMatch(list.textContent,/Project type/);
+  get('#groups input').click();
+  enter('action','Send logo');
+  assertUnsaved(editor,false);
+});
 
 test('leaving warns only for changes to the editable draft, including hidden follow-ups', async t => {
   const editor = page(t);
@@ -2774,6 +2836,7 @@ test('only full replacement adopts the incoming draft as the saved version', asy
   assertUnsaved(editor,false);
   enter('warranty','');
   assertUnsaved(editor,true);
+  assert.equal(get('#draft-edit-list').textContent,'Project details\n- Cleared support or warranty');
   enter('warranty','One month');
   assertUnsaved(editor,false);
 });

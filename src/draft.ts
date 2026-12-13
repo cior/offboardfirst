@@ -53,21 +53,38 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     const draft = snapshot();
     if (!draft.sections.some(({due}) => due && !kit.validDate(due))) return draft;
   }
+  function reviewSnapshot() {
+    const draft = snapshot();
+    draft.sections.forEach((section,i) => {
+      if (!followUp(panel.children[i]!,'due').validity.valid || (section.due && !kit.validDate(section.due))) {
+        section.due = 'Invalid date';
+      }
+    });
+    return draft;
+  }
 
   // Compare the editable handoff only. Filters, draft previews and meeting tools are separate.
   const unsaved = byId('draft-unsaved');
-  let savedText: string | undefined;
+  const editReview = byId('draft-edits') as HTMLDetailsElement;
+  const editList = byId('draft-edit-list');
+  let saved: Draft | undefined;
   function warnBeforeLeaving(event: BeforeUnloadEvent) {
     event.preventDefault();
     event.returnValue = true;
   }
-  function showUnsaved(changed: boolean) {
+  function showUnsaved(current: Draft) {
+    saved ??= current;
+    const {groups} = kit.draftChanges(saved,current,'unsaved');
+    const changed = groups.length > 0;
+    editList.textContent = groups.map(({title,rows}) => [title,...rows.map(row => '- ' + row)].join('\n')).join('\n\n');
+    editReview.hidden = !changed;
+    if (!changed) editReview.open = false;
     if (changed === !unsaved.hidden) return;
     unsaved.hidden = !changed;
     if (changed) window.addEventListener('beforeunload',warnBeforeLeaving);
     else window.removeEventListener('beforeunload',warnBeforeLeaving);
   }
-  form.addEventListener('reset', () => { savedText = undefined; });
+  form.addEventListener('reset', () => { saved = undefined; });
 
   // Hold one starting point in memory. Edits that are undone disappear from the recap.
   const start = byId('meeting-start') as HTMLButtonElement;
@@ -106,10 +123,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       const {groups} = kit.draftChanges(current ?? snapshot(),restoredDraft(lastSelection),'preview');
       undoPreview.textContent = groups.map(({title,rows}) => [title,...rows].join('\n')).join('\n\n');
     }
-    const text = current && JSON.stringify(current,null,2);
-    // First render after startup, reset or replacement uses the rebuilt form's field order.
-    savedText ??= text;
-    showUnsaved(!current || savedText !== text);
+    showUnsaved(current ?? reviewSnapshot());
     feedback.textContent = '';
     if (!baseline) return;
     if (baseline.draft.preset !== field('preset').value) {
@@ -249,10 +263,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   }
 
   function compareDraft(draft: Draft) {
-    const current = snapshot();
-    current.sections.forEach((section,i) => {
-      if (!followUp(panel.children[i]!,'due').validity.valid) section.due = 'Invalid date';
-    });
+    const current = reviewSnapshot();
     const {groups,confirmed,reopened,cleared,reopenedSections} = kit.draftChanges(current,draft,'preview');
     offerAlternatives(current,draft,confirmed);
     const warnings = [];
@@ -322,8 +333,8 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       return;
     }
     download(text,'application/json','offboardfirst-draft.json');
-    savedText = text;
-    showUnsaved(false);
+    saved = draft;
+    showUnsaved(draft);
     status.textContent = 'Draft download requested. Check that the file downloaded and keep it private.';
   };
   byId('draft-open').onclick = () => {
@@ -499,7 +510,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       boxes(section).forEach((box,j) => box.checked = saved.items[j]!.checked);
       for (const name of ['owner','due','action'] as const) followUp(section,name).value = saved[name];
     });
-    savedText = undefined;
+    saved = undefined;
     refresh();
     status.textContent = 'Draft opened. Review the checklist and follow-ups.';
     byId('draft-open').focus();
