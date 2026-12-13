@@ -78,6 +78,8 @@ input:checked+span { color:var(--sub); text-decoration:line-through }
 #agenda label { min-width:0; max-width:100% }
 #agenda-date,#first-due,#work-due-by { display:block; width:100%; margin-top:6px; padding:10px; border:1px solid #b6c4bd; border-radius:7px }
 #agenda-names { overflow-wrap:anywhere; list-style:none; padding:0 }
+#agenda-names li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px }
+#agenda-names button { padding:5px 10px }
 #agenda-names label { display:flex; gap:8px; padding:5px 0; cursor:pointer }
 #agenda-warning:not(:empty),#move-warning:not(:empty) { margin-top:14px; padding:12px; background:#fff3d6; color:#603c09; border-radius:8px }
 #move-warning:not(:empty) { white-space:pre-line; margin-bottom:14px }

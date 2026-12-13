@@ -749,6 +749,8 @@ export function buildUi() {
 <details id="agenda-key" hidden>
 <summary>Show filenames (private)<span id="agenda-count"></span></summary>
 <small>Uncheck a draft to leave it out of the agenda and calendar. Draft numbers stay the same.</small>
+<small>Use Refresh to load a revised file in place. Both files need matching client and project names, agency and project type. Check the file version yourself.</small>
+<input hidden type="file" id="agenda-revision" accept=".json,application/json">
 <ul id="agenda-names"></ul>
 </details>
 <details id="agenda-owners" hidden>

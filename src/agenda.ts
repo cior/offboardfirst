@@ -8,6 +8,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const open = byId('agenda-open');
   const add = byId('agenda-add') as HTMLButtonElement;
   const more = byId('agenda-more') as HTMLInputElement;
+  const revision = byId('agenda-revision') as HTMLInputElement;
   const date = byId('agenda-date') as HTMLInputElement;
   const through = byId('agenda-through') as HTMLInputElement;
   const focus = byId('agenda-focus') as HTMLSelectElement;
@@ -65,7 +66,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     byId('agenda-count').textContent = '';
     events = [];
     calendarId = '';
-    picker.value = more.value = '';
+    picker.value = more.value = revision.value = '';
+    revision.onchange = null;
     key.open = false;
     names.replaceChildren();
     owners.hidden = true;
@@ -96,7 +98,45 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   focus.onchange = names.onchange = owner.onchange = render;
   picker.onchange = () => load(picker);
   more.onchange = () => load(more);
-  async function load(source: HTMLInputElement) {
+  function setReading(busy: boolean) {
+    add.disabled = busy;
+    for (const button of names.querySelectorAll('button')) button.disabled = busy;
+    if (busy) copy.disabled = calendar.disabled = true;
+  }
+  function appendFile(number: number, filename: string, named: boolean) {
+    const item = document.createElement('li');
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = String(number);
+    box.checked = true;
+    const name = document.createElement('bdi');
+    name.textContent = filename;
+    label.append(box, `Draft ${number} · `, name);
+    item.append(label);
+    if (named) {
+      const button = document.createElement('button');
+      button.textContent = 'Refresh…';
+      button.setAttribute('aria-label', `Refresh Draft ${number}`);
+      button.onclick = () => {
+        revision.onchange = () => load(revision, number);
+        revision.click();
+      };
+      item.append(button);
+    }
+    names.append(item);
+  }
+  function updateOwners() {
+    const selected = owner.value;
+    const active = new Set(input.groups.flatMap(group => group.map(row => row.ownerId)));
+    owner.replaceChildren(new Option('All sections', ''), new Option('Unassigned', '0'));
+    for (const [name,id] of input.owners) {
+      // Never broaden the export when the selected owner's last section closes.
+      if (active.has(id) || String(id) === selected) owner.add(new Option(`Owner · ${name}`, String(id)));
+    }
+    owner.value = selected;
+  }
+  async function load(source: HTMLInputElement, target?: number) {
     const files = Array.from(source.files ?? []);
     source.value = '';
     if (!files.length) return;
@@ -104,50 +144,44 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     const ticket = ++generation;
     const offset = input.groups.length;
     const next = input.fork();
-    add.disabled = copy.disabled = calendar.disabled = true;
+    const named: boolean[] = [];
+    setReading(true);
     status.textContent = 'Reading drafts…';
+    function failed(message: string) {
+      if (ticket !== generation) return;
+      setReading(false);
+      render();
+      status.textContent = message;
+    }
     for (const [i,file] of files.entries()) {
       try {
         if (file.size > kit.draftLimit) throw new Error();
         const bytes = await file.arrayBuffer();
         if (ticket !== generation) return;
         const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-        next.add(kit.parseDraft(text));
-      } catch {
-        if (ticket === generation) {
-          add.disabled = false;
-          render();
-          const result = offset ? ' No drafts added. Your previous selection is intact.' : '';
-          status.textContent = `Could not read Draft ${offset + i + 1}.${result} Choose matching Offboardfirst JSON files of 1 MiB or less each.`;
+        const draft = kit.parseDraft(text);
+        if (target === undefined) named.push(next.add(draft));
+        else if (!next.refresh(target, draft)) {
+          return failed(`Draft ${target} unchanged. Choose a file with the same client, project, agency and project type.`);
         }
-        return;
+      } catch {
+        if (target !== undefined) {
+          return failed(`Draft ${target} unchanged. Choose a valid Offboardfirst JSON file of 1 MiB or less.`);
+        }
+        const result = offset ? ' No drafts added. Your previous selection is intact.' : '';
+        return failed(`Could not read Draft ${offset + i + 1}.${result} Choose matching Offboardfirst JSON files of 1 MiB or less each.`);
       }
     }
-    const previousOwners = input.owners.size;
     input = next;
     open.textContent = 'Replace drafts…';
-    add.hidden = add.disabled = false;
-    files.forEach((file,i) => {
-      const number = offset + i + 1;
-      const item = document.createElement('li');
-      const label = document.createElement('label');
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.value = String(number);
-      box.checked = true;
-      label.append(box, `Draft ${number} · ${file.name}`);
-      item.append(label);
-      names.append(item);
-    });
-    if (!offset) {
-      owner.add(new Option('All sections', ''));
-      owner.add(new Option('Unassigned', '0'));
-    }
-    for (const [name,id] of input.owners) {
-      if (id > previousOwners) owner.add(new Option(`Owner · ${name}`, String(id)));
-    }
+    add.hidden = false;
+    setReading(false);
+    if (target === undefined) files.forEach((file,i) => appendFile(offset + i + 1, file.name, named[i]!));
+    else names.children[target - 1]!.querySelector('bdi')!.textContent = files[0]!.name;
+    updateOwners();
     owners.hidden = key.hidden = false;
     render();
+    if (target !== undefined) status.textContent = `Draft ${target} refreshed. ${status.textContent}`;
   }
   reset();
 }

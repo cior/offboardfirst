@@ -2798,7 +2798,7 @@ test('save refuses dates and file sizes that could not be reopened', t => {
 function agendaPicker({get,w}, selector = '#agenda-files') {
   w.TextDecoder = TextDecoder;
   const picker = get(selector);
-  assert.equal(picker.multiple,true);
+  assert.equal(picker.multiple,selector !== '#agenda-revision');
   return (...files) => {
     Object.defineProperty(picker,'files',{configurable:true,value:files.map((data,i) => {
       if (typeof data !== 'string') return data;
@@ -2840,7 +2840,7 @@ test('offline meeting agenda matches the CLI and keeps the filename key out of b
   assert.equal(copy.disabled,true);
   await choose(...drafts);
   assert.equal(get('#agenda-key').open,false);
-  assert.equal(get('#agenda-names li').textContent,'Draft 1 · private-<b>0</b>.json');
+  assert.equal(get('#agenda-names li label').textContent,'Draft 1 · private-<b>0</b>.json');
   assert.equal(get('#agenda-names b'),null);
   get('#agenda-key').open = true;
   for (const day of ['2028-02-29','2028-03-01']) {
@@ -3469,5 +3469,132 @@ test('clear, reset and replacement take precedence over an unfinished addition',
     assert.equal(get('#agenda-add').disabled,false);
     assert.equal(get('#agenda-calendar').disabled,Boolean(reset));
     assert.equal(get('#agenda-names').children.length,reset ? 0 : 1);
+  }
+});
+
+test('refreshing one draft preserves filters, unchecked drafts and IDs across closures and date changes', async t => {
+  const editor = page(t);
+  const {get,w,fill,enter} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Private team');
+  enter('due','2028-03-01');
+  enter('owner','Private team',1);
+  enter('due','2028-03-02',1);
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const other = JSON.parse(first);
+  other.details.project = 'Other project';
+  other.sections[1].due = '';
+  await agendaPicker(editor)(first,JSON.stringify(other),first);
+  const revision = agendaPicker(editor,'#agenda-revision');
+  const calendar = get('#agenda-calendar'), preview = get('#agenda-preview');
+  const owner = get('#agenda-owner'), focus = get('#agenda-focus');
+  get('#agenda-names input[value="3"]').click();
+  owner.selectedIndex = 2;
+  get('#agenda-date').value = '2028-03-03';
+  focus.value = 'due';
+  focus.dispatchEvent(new w.Event('change'));
+  calendar.click();
+  const ids = (await files[1].text).match(/^UID:.+$/gm);
+  assert.equal(ids.length,3);
+  const updated = JSON.parse(first);
+  updated.sections[0].items.forEach(item => item.checked = true);
+  updated.sections[1].due = '2028-03-03';
+  updated.sections[1].action = 'Private note';
+  const bytes = new TextEncoder().encode(JSON.stringify(updated));
+  const button = get('[aria-label="Refresh Draft 1"]');
+  button.click();
+  await revision({name:'revised-<b>.json',size:bytes.length,arrayBuffer:async () => bytes.buffer});
+  assert.match(get('#agenda-status').textContent,/Draft 1 refreshed/);
+  assert.equal(get('#agenda-names bdi').textContent,'revised-<b>.json');
+  assert.equal(get('#agenda-names b'),null);
+  assert.equal(get('#agenda-names input[value="3"]').checked,false);
+  assert.equal(get('#agenda-warning').textContent,'');
+  assert.match(preview.textContent,/Overdue or due today · Selected owner/);
+  assert.deepEqual(preview.textContent.match(/^- Draft \d/gm),['- Draft 2','- Draft 1']);
+  assert.match(preview.textContent,/Draft 1 · Due today · DNS/);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  const events = await files[2].text;
+  assert.deepEqual(events.match(/^UID:.+$/gm),[ids[1],ids[2]]);
+  assert.match(events,/DTSTART;VALUE=DATE:20280303/);
+  assert.doesNotMatch(events + preview.textContent,/private|revised|Acme|Northwind|refresh|Other project|Draft 3/i);
+  button.click();
+  await revision(first);
+  calendar.click();
+  assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),ids);
+});
+
+test('refresh never widens a selected owner filter when work changes hands', async t => {
+  const editor = page(t);
+  const {get,w,fill,enter} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Former team');
+  enter('due','2028-03-01');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  await agendaPicker(editor)(first);
+  const owner = get('#agenda-owner');
+  owner.selectedIndex = 2;
+  const updated = JSON.parse(first);
+  updated.sections[0].owner = 'Incoming team';
+  get('#agenda-names button').click();
+  await agendaPicker(editor,'#agenda-revision')(JSON.stringify(updated));
+  assert.equal(owner.options[owner.selectedIndex].text,'Owner · Former team');
+  assert.match(get('#agenda-preview').textContent,/No matching open sections/);
+  assert.equal(get('#agenda-calendar').disabled,true);
+  owner.selectedIndex = 3;
+  owner.dispatchEvent(new w.Event('change'));
+  assert.equal(owner.options[owner.selectedIndex].text,'Owner · Incoming team');
+  assert.equal(get('#agenda-calendar').disabled,false);
+  assert.match(get('#agenda-preview').textContent,/Draft 1 .*Repository/);
+});
+
+test('only matching revisions can replace a named draft and pending reads cannot undo a reset', async t => {
+  const editor = page(t);
+  const {get,w,fill,enter} = editor;
+  const files = captureDownloads(w);
+  fill();
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const choose = agendaPicker(editor), revision = agendaPicker(editor,'#agenda-revision');
+  const other = JSON.parse(first);
+  other.details.project = 'Other project';
+  other.sections[0].owner = 'Other team';
+  const unnamed = JSON.parse(first);
+  unnamed.details.project = ' ';
+  await choose(JSON.stringify(unnamed),first,JSON.stringify(other));
+  assert.equal(get('#agenda-names li:first-child button'),null);
+  const button = get('[aria-label="Refresh Draft 2"]');
+  const state = () => ['#agenda-names','#agenda-preview','#agenda-warning','#agenda-owner','#markdown']
+    .map(selector => get(selector).textContent);
+  const original = state();
+  for (const bad of [JSON.stringify(other),JSON.stringify(unnamed),'bad JSON',{size:1048577}]) {
+    button.click();
+    await revision(bad);
+    assert.match(get('#agenda-status').textContent,/Draft 2 unchanged/);
+    assert.deepEqual(state(),original);
+    assert.equal(get('#copy-agenda').disabled,false);
+    assert.equal(get('#agenda-calendar').disabled,false);
+  }
+  for (const reset of ['#agenda-clear','#clear',null]) {
+    await choose(first);
+    get('#agenda-names button').click();
+    let finish;
+    const pending = revision({name:'late.json',size:first.length,arrayBuffer:() => new Promise(resolve => finish = resolve)});
+    assert.equal(get('#agenda-add').disabled,true);
+    assert.equal(get('#agenda-names button').disabled,true);
+    assert.equal(get('#copy-agenda').disabled,true);
+    assert.equal(get('#agenda-calendar').disabled,true);
+    if (reset) get(reset).click();
+    else await choose(first,first);
+    finish(new TextEncoder().encode(first).buffer);
+    await pending;
+    assert.doesNotMatch(get('#agenda-names').textContent,/late.json/);
+    assert.equal(get('#agenda-names').children.length,reset ? 0 : 2);
   }
 });

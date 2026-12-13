@@ -277,7 +277,7 @@ export function createKit() {
         ownerId = owners.get(name) ?? owners.size + 1;
         owners.set(name, ownerId);
       }
-      return {date, title, needsOwner: !owner, ownerId, itemsOnly: remaining.length === 0, text: parts.join(' · ')};
+      return {index, date, title, needsOwner: !owner, ownerId, itemsOnly: remaining.length === 0, text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -311,10 +311,17 @@ export function createKit() {
     function add(draft: Draft) {
       const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections, owners));
       const key = projectKey(draft);
-      if (!key) return;
+      if (!key) return false;
       const numbers = projects.get(key) ?? [];
       numbers.push(number);
       projects.set(key,numbers);
+      return true;
+    }
+    function refresh(number: number, draft: Draft) {
+      const key = projectKey(draft);
+      if (!key || !projects.get(key)?.includes(number)) return false;
+      groups[number - 1] = statusRows(draft.preset, checkedItems(draft), draft.sections, owners);
+      return true;
     }
     function matches() {
       return [...projects.values()].filter(numbers => numbers.length > 1);
@@ -325,7 +332,7 @@ export function createKit() {
       for (const [key, numbers] of projects) keys.set(key, numbers.slice());
       return agendaInput(groups.slice(), keys, new Map(owners));
     }
-    return {add, groups, matches, owners, fork};
+    return {add, refresh, groups, matches, owners, fork};
   }
   function agendaWarning(matches: number[][], excluded: ReadonlySet<number> = new Set()) {
     const active = matches.map(numbers => numbers.filter(n => !excluded.has(n))).filter(numbers => numbers.length > 1);
@@ -338,10 +345,8 @@ export function createKit() {
     focus?: string; excluded?: ReadonlySet<number>; through?: string; ownerId?: number;
   } = {}) {
     const {focus = 'all', excluded = new Set<number>(), through, ownerId} = options;
-    // Assign IDs before sorting so appending an earlier deadline cannot renumber existing events.
     const count = groups.length - excluded.size;
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
-      .map((row,index) => ({...row,index}))
       .filter(row => !excluded.has(row.draft)).sort(byDeadline);
     // Limit the pool before finding shared dates so hidden owners cannot create matches.
     const pool = ownerId === undefined ? all : all.filter(row => row.ownerId === ownerId);
@@ -407,8 +412,9 @@ export function createKit() {
       const when = focus === 'range' ? `Due ${date}` : timing(date, today);
       lines.push(`- Draft ${draft} · ${when} · ${text}`);
     }
+    // Closing or reopening a section must not change another event's identity.
     const events = rows.filter(row => row.date).map(({draft,date,title,index}) =>
-      ({index, summary:`Draft ${draft}: ${title}`, due:date}));
+      ({index:`${draft}-${index}`, summary:`Draft ${draft}: ${title}`, due:date}));
     return {text:lines.join('\n'), events};
   }
 
@@ -438,7 +444,7 @@ export function createKit() {
   function calendarId() {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
   }
-  function calendar(events: ReturnType<typeof deadlines>, handoffId: string) {
+  function calendar(events: ReturnType<typeof deadlines> | ReturnType<typeof agenda>['events'], handoffId: string) {
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Offboardfirst//Handoff//EN'];
     for (const {index, summary, due} of events) {

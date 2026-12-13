@@ -148,6 +148,10 @@ Expand **Show filenames (private)** to match each draft number to its file. The 
 
 If projects live in separate folders, choose the first folder’s files, then use **Add drafts…** for the next folder. New drafts join the end of the list, even if their deadlines come first. Your filters, unchecked drafts and existing calendar event IDs stay in place. If any added file fails validation, the whole addition is skipped and you keep your previous agenda.
 
+When one project changes, open **Show filenames (private)** and choose **Refresh…** beside its file. Select the revised JSON draft. The agenda keeps your filters, draft numbers and checkboxes. If the selected owner has no work left, the view stays filtered to that owner. Remaining calendar events keep their IDs even when a section closes or moves. Previously imported events still need manual review.
+
+**Refresh…** appears only for drafts with client and project names. The revised file must match those names, the agency and the project type. Check which version is newer yourself. A mismatch or unreadable file leaves the agenda unchanged.
+
 **Replace drafts…** starts a fresh list. An invalid replacement clears the report. The page keeps project matching details in memory to flag possible duplicates across folders. **Clear agenda** removes the report and filenames, resets the meeting date to today and restores **All open sections**. **Reset all** also clears the agenda.
 
 For the same report in the terminal, give each file its own `--draft` flag.
