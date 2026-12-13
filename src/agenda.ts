@@ -20,19 +20,27 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const preview = byId('agenda-preview');
   const copy = byId('copy-agenda') as HTMLButtonElement;
   const calendar = byId('agenda-calendar') as HTMLButtonElement;
+  const restore = byId('agenda-restore') as HTMLButtonElement;
   const comparison = byId('agenda-comparison') as HTMLDetailsElement;
   const report = byId('agenda-changes');
   const status = byId('agenda-status');
   const warning = byId('agenda-warning');
   let input = kit.agendaInput();
   let events: ReturnType<typeof kit.agenda>['events'] = [];
-  let lastDownload: typeof events | undefined;
+  let lastDownload: ReturnType<typeof snapshot> | undefined;
   let calendarId = '';
   let generation = 0;
 
+  function snapshot() {
+    return {
+      events, date:date.value, through:through.value, focus:focus.value, owner:owner.value,
+      included:Array.from(names.querySelectorAll('input'), box => box.checked),
+    };
+  }
   function compareCalendar(current?: typeof events) {
     // A valid view with no dated work can still explain every previous event.
-    const changes = lastDownload && current && kit.eventChanges(lastDownload, current, ['Left view','Moved','Entered view']);
+    const changes = lastDownload && current && kit.eventChanges(lastDownload.events, current, ['Left view','Moved','Entered view']);
+    restore.hidden = !lastDownload;
     comparison.hidden = !changes;
     byId('agenda-change-count').textContent = changes ? ` · ${changes.length}` : '';
     report.textContent = changes ? changes.join('\n') || 'No calendar changes' : '';
@@ -106,16 +114,28 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     if (!events.length || !kit.validDate(date.value)) return;
     calendarId ||= kit.calendarId();
     download(kit.calendar(events, calendarId), 'text/calendar', 'handoff-agenda.ics');
-    lastDownload = events;
+    lastDownload = snapshot();
     compareCalendar(events);
     status.textContent = 'Calendar download requested. Import the file in your calendar app.';
+  };
+  restore.onclick = () => {
+    if (!lastDownload || add.disabled) return;
+    const saved = lastDownload;
+    date.value = saved.date;
+    through.value = saved.through;
+    focus.value = saved.focus;
+    // Draft numbers stay fixed. Later additions stay loaded but out of this comparison.
+    names.querySelectorAll('input').forEach((box,i) => box.checked = saved.included[i] ?? false);
+    updateOwners(saved.owner);
+    render();
+    status.textContent = `Calendar filters restored using the latest drafts. ${status.textContent}`;
   };
   date.oninput = date.onchange = through.oninput = through.onchange = render;
   focus.onchange = names.onchange = owner.onchange = render;
   picker.onchange = () => load(picker);
   more.onchange = () => load(more);
   function setReading(busy: boolean) {
-    add.disabled = busy;
+    restore.disabled = add.disabled = busy;
     for (const button of names.querySelectorAll('button')) button.disabled = busy;
     if (busy) {
       copy.disabled = calendar.disabled = true;
@@ -145,8 +165,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     }
     names.append(item);
   }
-  function updateOwners() {
-    const selected = owner.value;
+  function updateOwners(selected = owner.value) {
     const active = new Set(input.groups.flatMap(group => group.map(row => row.ownerId)));
     owner.replaceChildren(new Option('All sections', ''), new Option('Unassigned', '0'));
     for (const [name,id] of input.owners) {

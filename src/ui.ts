@@ -762,12 +762,13 @@ export function buildUi() {
 <pre id="agenda-preview" hidden></pre>
 <details id="agenda-comparison" hidden>
 <summary>Changes since last calendar download (private)<span id="agenda-change-count"></span></summary>
-<small>Filters and unchecked drafts can hide events even when work is still open. Review changes manually in your calendar. Each download request starts a new comparison, even if you cancel it.</small>
+<small>Filters and unchecked drafts can hide events even when work is still open. Restore the last download’s filters to compare the same selection using the latest drafts. Review changes manually in your calendar. Each download request starts a new comparison, even if you cancel it.</small>
 <pre id="agenda-changes"></pre>
 </details>
 <small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>
 <div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>
-<button id="agenda-calendar" disabled>Download agenda calendar (.ics)</button></div>
+<button id="agenda-calendar" disabled>Download agenda calendar (.ics)</button>
+<button id="agenda-restore" hidden>Restore last calendar filters</button></div>
 <div role="status" id="agenda-status"></div>
 </details>
 <footer id="note"></footer>

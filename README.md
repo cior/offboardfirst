@@ -474,7 +474,9 @@ Event titles use the agenda's draft numbers, such as `Draft 2: Repository & asse
 
 After downloading, refresh a draft or change a filter and open **Changes since last calendar download (private)**. **Moved** shows both dates for the same draft and section. **Entered view** and **Left view** show events that appear in only one version. For example, unchecking Draft 2 moves its events out of view even if the work is still open. Check your filters before editing an imported calendar.
 
-The comparison stays out of the copied agenda and calendar file. Each agenda calendar download request starts a new comparison, even if you cancel the download. Clearing or replacing the draft list or reloading the page forgets the comparison.
+Choose **Restore last calendar filters** to compare the latest drafts using the same meeting date, date range, focus, owner and draft selection as the last download. For example, if you switched from Design to Billing and refreshed a draft, restoring the filters shows Design’s revised deadlines. Drafts added since the download stay loaded and unchecked. You can restore the filters even if you unchecked every draft. This leaves your draft revisions and imported calendar untouched.
+
+The comparison stays out of the copied agenda and calendar file. Each agenda calendar download request saves a new set of filters and starts a new comparison, even if you cancel the download. Clearing or replacing the draft list or reloading the page forgets both.
 
 To create the same kind of calendar from the command line, pass the drafts in the same order as your agenda.
 
