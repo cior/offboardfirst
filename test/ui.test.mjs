@@ -511,7 +511,7 @@ test('only work the action would discard prompts, once per selection', async t =
   assert.equal(get('#agenda-preview').textContent,'');
 });
 
-test('switching types and resetting discard all follow-up fields and owner filters', t => {
+test('switching types and resetting discard all follow-up fields and work filters', t => {
   const {get,enter,filterWork,fill,w} = page(t);
   fill();
   for (const reset of [() => enter('preset','webapp'), () => get('#clear').click()]) {
@@ -519,12 +519,16 @@ test('switching types and resetting discard all follow-up fields and owner filte
     enter('due','2027-02-01');
     enter('action','Verify renewal');
     get('#work-format').value = 'markdown';
+    get('#work-deadline').value = 'by';
+    get('#work-due-by').value = '2027-02-01';
     filterWork('Owner · Project lead');
     assert.match(get('#markdown').textContent,/Verify renewal/);
     assert.match(get('#work').textContent,/Verify renewal/);
     reset();
     assert.equal(get('#named-owners').children.length,0);
     assert.equal(get('#work-owner').selectedOptions[0].text,'All sections');
+    assert.equal(get('#work-deadline').value,'all');
+    assert.equal(get('#work-due-by').value,'');
     assert.equal(get('#work-format').value,'text');
     assert.doesNotMatch(get('#work').textContent,/Project lead|2027-02-01|Verify renewal/);
     assert.match(get('#work').textContent,get('[name=preset]').value === 'webapp' ? /deployment runbook/ : /licensed media/);
@@ -1145,6 +1149,47 @@ test('CLI draft bundle and handout match the page download including checks and 
   assert.match(doc.body.textContent,/Two weeks[\s\S]*Support desk/);
 });
 
+test('the work cutoff includes earlier and same-day tasks and never widens an incomplete selection', t => {
+  const {get,enter,filterWork,fill,w} = page(t);
+  fill();
+  enter('due','2028-02-28');
+  enter('due','2028-02-29',1);
+  enter('due','2028-03-01',2);
+  enter('owner','Design',1);
+  const otherOutputs = () => ['#markdown','#dates','#update'].map(id => get(id).textContent);
+  const original = otherOutputs();
+  const work = get('#work'), copy = get('[data-copy=work]');
+  const change = (selector,value) => {
+    get(selector).value = value;
+    get(selector).dispatchEvent(new w.Event('input',{bubbles:true}));
+  };
+  assert.equal(get('#work-cutoff').hidden,true);
+  change('#work-deadline','by');
+  assert.equal(get('#work-cutoff').hidden,false);
+  assert.equal(copy.disabled,true);
+  assert.match(get('#work-empty').textContent,/valid deadline/);
+  change('#work-due-by','2028-02-29');
+  assert.equal(copy.disabled,false);
+  assert.match(work.textContent,/Repository[\s\S]*DNS/);
+  assert.doesNotMatch(work.textContent,/Agency access|Post-launch/);
+  assert.deepEqual(otherOutputs(),original);
+  filterWork('Owner · Design');
+  assert.match(work.textContent,/DNS/);
+  assert.doesNotMatch(work.textContent,/Repository/);
+  change('#work-due-by','');
+  assert.equal(work.textContent,'');
+  assert.equal(copy.disabled,true);
+  change('#work-deadline','undated');
+  assert.equal(get('#work-cutoff').hidden,true);
+  assert.match(get('#work-empty').textContent,/No open work for this selection/);
+  enter('due','',1);
+  assert.match(work.textContent,/DNS/);
+  assert.doesNotMatch(work.textContent,/Post-launch/);
+  enter('owner','New team',1);
+  assert.equal(copy.disabled,true);
+  assert.match(get('#work-empty').textContent,/Choose who to include/);
+});
+
 test('CLI work matches offline previews for all, named and unassigned sections', async t => {
   const {get,enter,filterWork,w} = page(t);
   const files = captureDownloads(w);
@@ -1157,6 +1202,7 @@ test('CLI work matches offline previews for all, named and unassigned sections',
   enter('action','Send <logo> to @studio for #42');
   enter('due','2028-02-29');
   enter('owner','Finance',1);
+  enter('due','2028-02-28',1);
   enter('owner','  ',2);
   enter('owner','Design team',3);
   for (const box of get('#group-0').parentElement.querySelectorAll('input[type=checkbox]')) box.click();
@@ -1203,6 +1249,23 @@ test('CLI work matches offline previews for all, named and unassigned sections',
   const plain = exportWork('shared.txt','--omit-owners-and-notes');
   assert.match(plain,/- Review open items privately\nDue: 2028-02-29/);
   assert.doesNotMatch(plain,/Design team|Finance|logo|studio|Owner:/i);
+  get('#work-deadline').value = 'by';
+  get('#work-due-by').value = '2028-02-29';
+  get('#work-format').value = 'markdown';
+  filterWork('Owner · Design team');
+  const due = exportWork('due.md','--owner','Design team','--due-by','2028-02-29','--format','markdown','--omit-owners-and-notes');
+  assert.match(due,/2028-02-29[\s\S]*Review open items privately/);
+  assert.doesNotMatch(due,/Design team|logo|DNS|Agency access|Post-launch/);
+  get('#work-deadline').value = 'undated';
+  get('#work-format').value = 'text';
+  get('#work-omit').click();
+  filterWork('Unassigned sections');
+  const undated = exportWork('undated.txt','--unassigned','--undated');
+  assert.match(undated,/Agency access/);
+  assert.doesNotMatch(undated,/Post-launch|Due:/);
+  filterWork('All sections');
+  assert.doesNotMatch(exportWork('missing.txt','--undated'),/Repository|DNS/);
+  assert.equal(get('#draft-unsaved').hidden,true);
   assert.equal(readFileSync(path,'utf8'),text);
 });
 

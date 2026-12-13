@@ -19,6 +19,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const workStatus = byId('work-status');
   const work = byId('work');
   const workOwner = byId('work-owner') as HTMLSelectElement;
+  const workDeadline = byId('work-deadline') as HTMLSelectElement;
+  const workDueBy = byId('work-due-by') as HTMLInputElement;
   const workFormat = byId('work-format') as HTMLSelectElement;
   const omitOwnersAndNotes = byId('work-omit') as HTMLInputElement;
   const namedOwners = byId('named-owners');
@@ -237,6 +239,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       resetMove();
       clearUndo();
       workOwner.value = 'all';
+      workDeadline.value = 'all';
+      workDueBy.value = '';
       workFormat.value = 'text';
       overview.open = false;
       links.replaceChildren();
@@ -302,14 +306,22 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const allOwners = workOwner.value === 'all';
     const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
     const format = workFormat.value === 'markdown' ? 'markdown' : 'text';
-    const openWork = workOwner.value ? kit.openWork(key, checked, followUps, owner, format, omitOwnersAndNotes.checked) : '';
+    const dueBy = workDeadline.value === 'by';
+    byId('work-cutoff').hidden = !dueBy;
+    const missingDate = dueBy && !kit.validDate(workDueBy.value);
+    const filtered = !allOwners || workDeadline.value !== 'all';
+    const openWork = workOwner.value && !missingDate ? kit.openWork(key, checked, followUps, {
+      owner, format, omitOwnersAndNotes: omitOwnersAndNotes.checked,
+      deadline: dueBy ? {dueBy: workDueBy.value} : workDeadline.value === 'undated' ? 'undated' : undefined,
+    }) : '';
     work.textContent = openWork;
     work.hidden = !openWork;
     copyWork.disabled = !openWork;
     workEmpty.hidden = Boolean(openWork);
     workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying.' :
-      allOwners ? 'All checks are confirmed and no open items remain.' : 'No open work for this selection.';
-    byId('work-summary').textContent = !allOwners ? 'Review and copy open work (filtered)' :
+      missingDate ? 'Choose a valid deadline before copying.' :
+      filtered ? 'No open work for this selection.' : 'All checks are confirmed and no open items remain.';
+    byId('work-summary').textContent = filtered ? 'Review and copy open work (filtered)' :
       openWork ? 'Review and copy open work' : 'No open work';
     const events = kit.deadlines(key, checked, followUps);
     byId('date-summary').textContent = `Move or export due dates (${events.length})`;
@@ -572,6 +584,13 @@ export function buildUi() {
 <option value="owner:">Unassigned sections</option>
 <optgroup id="named-owners" label="Section owners"></optgroup>
 </select></label>
+<label>Filter by deadline<select id="work-deadline" autocomplete="off">
+<option value="all">All dates, including undated</option>
+<option value="by">Due on or before…</option>
+<option value="undated">No due date</option>
+</select></label>
+<div id="work-cutoff" hidden><label>Due by (inclusive)
+<input id="work-due-by" type="date" max="9999-12-31" autocomplete="off"></label></div>
 <label>Copy format<select id="work-format" autocomplete="off">
 <option value="text">Plain text</option>
 <option value="markdown">Markdown task list</option>

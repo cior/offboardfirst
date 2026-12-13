@@ -93,12 +93,18 @@ export function createKit() {
     }
     return groups;
   }
-  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
-                    selectedOwner?: string, format: 'text' | 'markdown' = 'text', omitOwnersAndNotes = false) {
+  function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], options: {
+    owner?: string; deadline?: 'undated' | {dueBy: string};
+    format?: 'text' | 'markdown'; omitOwnersAndNotes?: boolean;
+  } = {}) {
+    const {owner: selectedOwner, deadline, format, omitOwnersAndNotes} = options;
     const groups = openSections(key, checked, followUps);
-    // An empty owner means unassigned. Only an omitted filter includes every section.
-    const visible = selectedOwner === undefined ? groups :
-      groups.filter(({index}) => (followUps[index]?.owner ?? '').trim() === selectedOwner);
+    const visible = groups.filter(({index, due}) => {
+      // An empty owner means unassigned. Only an omitted owner includes every team.
+      if (selectedOwner !== undefined && (followUps[index]?.owner ?? '').trim() !== selectedOwner) return false;
+      if (deadline === 'undated') return !due;
+      return !deadline || (validDate(due) && due <= deadline.dueBy);
+    });
     // Keep pasted names and notes from becoming literal @mentions or #references.
     const ticketText = (value: string) => markdown(value).replace(/[@#]/g, char => char === '@' ? '&#64;' : '&#35;');
     return visible.map(({title, remaining, action, owner, due}) => {

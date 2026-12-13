@@ -85,6 +85,13 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   reject(/either --owner or --unassigned/,'--owner','Private team','--unassigned','--out',out);
   reject(/Duplicate option/,'--unassigned','--out',out,'--unassigned');
   reject(/Duplicate option/,'--omit-owners-and-notes','--out',out,'--omit-owners-and-notes');
+  reject(/either --due-by or --undated/,'--undated','--due-by','2028-02-29','--out',out);
+  reject(/Duplicate option/,'--undated','--out',out,'--undated');
+  reject(/Missing value/,'--due-by','--out',out);
+  for (const date of ['2027-02-29','2028-2-1','Private']) {
+    reject(/--due-by YYYY-MM-DD/,'--due-by',date,'--out',out);
+  }
+  reject(/No open work/,'--out',out,'--due-by','2028-02-29');
   reject(/No open work/,'--out',out,'--owner','Other team','--omit-owners-and-notes');
   reject(/Missing value/,'--out',out,'--owner','  ');
   reject(/Choose --format/,'--out',out,'--format','html');

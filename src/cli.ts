@@ -7,7 +7,8 @@ const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst work --draft FILE [--owner NAME | --unassigned] [--omit-owners-and-notes] [--format text|markdown] --out FILE
+  offboardfirst work --draft FILE [--owner NAME | --unassigned] [--due-by YYYY-MM-DD | --undated]
+    [--omit-owners-and-notes] [--format text|markdown] --out FILE
   offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
@@ -34,6 +35,7 @@ Compare shows changes between two drafts of the same project type.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
 Work saves all open tasks and follow-ups as plain text by default.
 Use --owner for an exact case-sensitive match or --unassigned for sections without an owner.
+Use --due-by YYYY-MM-DD for deadlines on or before that day or --undated for sections without a date.
 Use --format markdown for a ticket checklist.
 Use --omit-owners-and-notes to keep tasks and dates with a reminder for each section with notes.
 Handout saves a printable HTML checklist without the cover message.
@@ -43,7 +45,7 @@ Output files must be new.`;
 const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
-  work: ['draft', 'owner', 'unassigned', 'omit-owners-and-notes', 'format', 'out'],
+  work: ['draft', 'owner', 'unassigned', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
   agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   compare: ['before', 'after', 'out'],
@@ -86,7 +88,7 @@ function main([command, ...args]: string[]) {
     const name = arg.slice(2);
     if (!arg.startsWith('--') || !allowed.includes(name)) throw new Error(`Unsupported option for ${command}. See --help.`);
     if (flags.has(name)) throw new Error(`Duplicate option --${name}.`);
-    if (name === 'unassigned' || name === 'omit-owners-and-notes') {
+    if (name === 'unassigned' || name === 'undated' || name === 'omit-owners-and-notes') {
       flags.set(name, 'true');
       continue;
     }
@@ -148,9 +150,14 @@ function main([command, ...args]: string[]) {
     required('out');
     const format = flags.get('format') ?? 'text';
     if (format !== 'text' && format !== 'markdown') throw new Error('Choose --format text or markdown.');
+    const dueBy = flags.get('due-by');
+    if (dueBy && flags.has('undated')) throw new Error('Choose either --due-by or --undated.');
+    if (dueBy && !kit.validDate(dueBy)) throw new Error('Use --due-by YYYY-MM-DD with a valid date.');
     const draft = readDraft(required('draft'), kit);
-    const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, owner, format,
-      flags.has('omit-owners-and-notes'));
+    const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, {
+      owner, format, omitOwnersAndNotes: flags.has('omit-owners-and-notes'),
+      deadline: dueBy ? {dueBy} : flags.has('undated') ? 'undated' : undefined,
+    });
     if (!work) throw new Error('No open work for this selection.');
     return output(work + '\n');
   }
