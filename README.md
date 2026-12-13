@@ -18,6 +18,10 @@ node dist/cli.js ui --out offboardfirst.html
 
 Open `offboardfirst.html` in a browser. Once generated, the HTML file works by itself, including on a machine without Node.js. No web server is needed.
 
+**Try an example handoff** opens a fictional website project in a separate tab. All 12 checks are confirmed, yet the design team still owes the client a logo today. Clear **Open items** under **Repository & asset transfer**. The last open section closes and its deadline disappears from the calendar preview. Your original tab stays unchanged. Reloading the example tab starts the example again.
+
+To start your own handoff in the original tab, follow these steps.
+
 1. Choose the project type and enter the client and agency names. Optionally add a project name, agreed support terms and contact.
 2. Review the 12 checks with the client. Confirm the client has independent access before the agency leaves.
 3. Choose **Add follow-up** under any section to record an owner, a due date and open items. For example, the project lead might still need to confirm a plugin renewal date. Adding a follow-up leaves the checkboxes unchanged.

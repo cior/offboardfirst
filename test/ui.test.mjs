@@ -8,9 +8,9 @@ import {JSDOM} from 'jsdom';
 import {buildUi} from '../dist/ui.js';
 import {createKit} from '../dist/core.js';
 
-function page(t) {
+function page(t, url = 'https://offline.invalid/') {
   const html = buildUi();
-  const dom = new JSDOM(html,{runScripts:'dangerously',url:'https://offline.invalid/'});
+  const dom = new JSDOM(html,{runScripts:'dangerously',url});
   const w = dom.window;
   w.confirm = () => true;
   t.after(() => w.close());
@@ -47,6 +47,63 @@ test('page runs offline with an empty initial form and no saved input', t => {
   assert.equal(get('#download').disabled,false);
   assert.equal(get('#markdown').textContent,createKit().bundle('website',{client:'Acme Bakery',agency:'Northwind Studio',project:'Site refresh'}));
 });
+test('the example opens the same offline file separately and demonstrates a note-only deadline', t => {
+  const url = 'file:///offline/Project%20handoff.html';
+  const original = page(t,url);
+  original.fill();
+  original.enter('action','Keep this local');
+  original.get('#groups input').click();
+  const link = original.get('#example-link a');
+  assert.equal(link.target,'_blank');
+  assert.ok(link.relList.contains('noopener'));
+  assert.equal(link.href,url + '#example');
+  const example = page(t,link.href);
+  const {get,enter} = example;
+  assert.equal(get('#example-hint').hidden,false);
+  assert.equal(get('#example-link').hidden,true);
+  assert.equal(get('#count').textContent,'12 of 12 confirmed');
+  assert.equal(get('#overview-summary').textContent,'1 open section with open items');
+  assert.ok(get('#groups details').open && get('#overview').open && get('#update-review').open);
+  assert.match(get('#markdown').textContent,/Send the final logo files/);
+  assert.doesNotMatch(get('#markdown').textContent,/Keep this local|Acme Bakery/);
+  assert.match(get('#update').textContent,/Due today · Repository & asset transfer · Open items/);
+  assert.doesNotMatch(get('#update').textContent,/logo|Design team|Example Bakery/);
+  assert.equal(get('#download-dates').disabled,false);
+  assertUnsaved(example,false);
+  enter('action','');
+  assertUnsaved(example,true);
+  assert.equal(get('#overview-summary').textContent,'No open work');
+  assert.match(get('#update').textContent,/No open work/);
+  assert.equal(get('#dates').textContent,'');
+  assert.equal(get('#download-dates').disabled,true);
+  get('#clear').click();
+  assert.equal(get('#example-hint').hidden,true);
+  assert.equal(get('#progress').value,0);
+  assert.equal(get('[name=client]').value,'');
+  assertUnsaved(example,false);
+  original.w.location.hash = '#example';
+  original.w.dispatchEvent(new original.w.HashChangeEvent('hashchange'));
+  assert.equal(original.get('#progress').value,1);
+  assert.equal(original.get('[name=action]').value,'Keep this local');
+  assertUnsaved(original,true);
+});
+
+test('opening a saved handoff in the example tab retires the example instructions', async t => {
+  const original = page(t);
+  const files = captureDownloads(original.w);
+  original.fill();
+  original.get('#draft-save').click();
+  const example = page(t,original.get('#example-link a').href);
+  await openDraft(example,await files[0].text);
+  assert.equal(example.get('#example-hint').hidden,false);
+  example.get('#draft-replace').click();
+  assert.equal(example.get('#example-hint').hidden,true);
+  assert.equal(example.get('[name=client]').value,'Acme Bakery');
+  assert.equal(example.get('#progress').value,0);
+  assert.equal(example.get('#dates').textContent,'');
+  assertUnsaved(example,false);
+});
+
 test('progress and exports reflect checks and reset on preset changes', t => {
   const {get,enter,fill} = page(t);
   fill();

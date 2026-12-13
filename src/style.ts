@@ -11,6 +11,9 @@ i { background:#bcf2c7; display:inline-block; border-radius:8px; color:var(--ink
 .local,#count,.eyebrow { font:600 13px/1.4 ui-monospace,monospace }
 .local { color:#bcf2c7 }
 .intro { padding:46px 0 32px; color:var(--sub) }
+#example-link,#example-hint { margin-top:12px; font-size:14px }
+#example-link a { color:var(--teal); font-weight:650; text-underline-offset:3px }
+#example-hint { padding:12px 16px; background:#e6f5e9; border-left:4px solid var(--teal); color:var(--ink) }
 .eyebrow { letter-spacing:1.8px; color:var(--teal) }
 h1 { font:normal clamp(36px,6vw,64px)/1.1 Georgia,serif; letter-spacing:-.045em; color:var(--ink); margin:8px 0 12px }
 .layout { display:grid; grid-template-columns:minmax(280px, .9fr) minmax(0,1.6fr); gap:22px }

@@ -39,6 +39,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const undoPreview = byId('undo-preview');
   let lastMove: {field: HTMLInputElement, due: string, next: string, summary: string}[] = [];
   const preview = byId('preview') as HTMLTextAreaElement;
+  const exampleLink = byId('example-link');
+  const exampleHint = byId('example-hint');
   let activePreset = '';
   let handoffId = '';
   let revision = 0;
@@ -235,6 +237,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const key = kit.preset(value('preset'));
     if (rebuild || activePreset !== key) {
       activePreset = key;
+      exampleLink.hidden = false;
+      exampleHint.hidden = true;
       handoffId = '';
       resetMove();
       clearUndo();
@@ -459,6 +463,23 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   };
   const renderDraft = setupDraft(kit, () => syncChecklist(true), refresh, download);
   byId('note').textContent = kit.disclaimer;
+  // Only seed a new page, before the first draft snapshot. Changing the hash
+  // while editing must never replace the current checklist.
+  if (location.hash === '#example') {
+    syncChecklist();
+    const details = {client:'Example Bakery', agency:'Example Studio', project:'Sample website redesign'};
+    for (const [name,text] of Object.entries(details)) {
+      (form.elements.namedItem(name) as HTMLInputElement).value = text;
+    }
+    for (const box of panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) box.checked = true;
+    const transfer = panel.querySelector('details')!;
+    transfer.querySelector<HTMLInputElement>('[name=owner]')!.value = 'Design team';
+    transfer.querySelector<HTMLInputElement>('[name=due]')!.value = kit.reportDate();
+    transfer.querySelector<HTMLInputElement>('[name=action]')!.value = 'Send the final logo files';
+    transfer.open = overview.open = updateReview.open = true;
+    exampleLink.hidden = true;
+    exampleHint.hidden = false;
+  }
   refresh();
 }
 
@@ -477,7 +498,9 @@ export function buildUi() {
 <main class="wrap">
 <div class="intro"><p class="eyebrow">PROJECT CLOSEOUT</p>
 <h1>Hand over the project.</h1>
-<p>Confirm the transfer with your client, then export a handoff they can keep.</p></div>
+<p>Confirm the transfer with your client, then export a handoff they can keep.</p>
+<p id="example-link"><a href="#example" target="_blank" rel="noopener noreferrer">Try an example handoff</a> (opens in a new tab)</p>
+<p id="example-hint" hidden><b>Example handoff</b> · The team confirmed all 12 checks and still owes the client a logo. Clear the first <b>Open items</b> field to see the last section close.</p></div>
 <div id="editor" class="layout">
 <div class="sidebar">
 <form id="details" autocomplete="off">
