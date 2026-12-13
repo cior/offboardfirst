@@ -1,10 +1,13 @@
 import type {createKit} from './core.js';
 
-// Embedded in the offline page. Keep only report rows and separate private selectors.
+// Embedded in the offline page. Keep report rows separate from private selectors and project matching keys.
 export function bindAgenda(kit: ReturnType<typeof createKit>,
                            download: (text: string, type: string, name: string) => void) {
   const byId = (id: string) => document.getElementById(id)!;
   const picker = byId('agenda-files') as HTMLInputElement;
+  const open = byId('agenda-open');
+  const add = byId('agenda-add') as HTMLButtonElement;
+  const more = byId('agenda-more') as HTMLInputElement;
   const date = byId('agenda-date') as HTMLInputElement;
   const through = byId('agenda-through') as HTMLInputElement;
   const focus = byId('agenda-focus') as HTMLSelectElement;
@@ -18,8 +21,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const calendar = byId('agenda-calendar') as HTMLButtonElement;
   const status = byId('agenda-status');
   const warning = byId('agenda-warning');
-  let groups: ReturnType<typeof kit.agendaInput>['groups'] = [];
-  let matches: number[][] = [];
+  let input = kit.agendaInput();
   let events: ReturnType<typeof kit.agenda>['events'] = [];
   let calendarId = '';
   let generation = 0;
@@ -29,6 +31,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     const range = focus.value === 'range';
     byId('agenda-range').hidden = !range;
     through.min = date.value;
+    const {groups} = input;
     if (!groups.length) return;
     const ownerId = owner.value === '' ? undefined : Number(owner.value);
     ownerStatus.textContent = ownerId === undefined ? '' : ownerId === 0 ? ' · Unassigned' : ' · One owner selected';
@@ -36,7 +39,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     const excluded = new Set(Array.from(unchecked, box => Number(box.value)));
     const included = groups.length - excluded.size;
     byId('agenda-count').textContent = ` · ${included} of ${groups.length} included`;
-    warning.textContent = kit.agendaWarning(matches, excluded);
+    warning.textContent = kit.agendaWarning(input.matches(), excluded);
+    if (add.disabled) return;
     const problem = !included ? 'Include at least one draft under Show filenames (private).' :
       !kit.validDate(date.value) ? 'Choose a valid meeting date.' :
       range && (!kit.validDate(through.value) || through.value < date.value)
@@ -54,12 +58,14 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   }
   function clear() {
     generation++;
-    groups = [];
-    matches = [];
+    input = kit.agendaInput();
+    open.textContent = 'Choose drafts…';
+    add.hidden = true;
+    add.disabled = false;
     byId('agenda-count').textContent = '';
     events = [];
     calendarId = '';
-    picker.value = '';
+    picker.value = more.value = '';
     key.open = false;
     names.replaceChildren();
     owners.hidden = true;
@@ -78,7 +84,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   }
   byId('details').addEventListener('reset', reset);
   byId('agenda-clear').onclick = reset;
-  byId('agenda-open').onclick = () => picker.click();
+  open.onclick = () => picker.click();
+  add.onclick = () => more.click();
   calendar.onclick = () => {
     if (!events.length || !kit.validDate(date.value)) return;
     calendarId ||= kit.calendarId();
@@ -87,12 +94,17 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   };
   date.oninput = date.onchange = through.oninput = through.onchange = render;
   focus.onchange = names.onchange = owner.onchange = render;
-  picker.onchange = async () => {
-    const files = Array.from(picker.files ?? []);
-    clear();
+  picker.onchange = () => load(picker);
+  more.onchange = () => load(more);
+  async function load(source: HTMLInputElement) {
+    const files = Array.from(source.files ?? []);
+    source.value = '';
     if (!files.length) return;
-    const ticket = generation;
-    const input = kit.agendaInput();
+    if (source === picker) clear();
+    const ticket = ++generation;
+    const offset = input.groups.length;
+    const next = input.fork();
+    add.disabled = copy.disabled = calendar.disabled = true;
     status.textContent = 'Reading drafts…';
     for (const [i,file] of files.entries()) {
       try {
@@ -100,32 +112,42 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
         const bytes = await file.arrayBuffer();
         if (ticket !== generation) return;
         const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-        input.add(kit.parseDraft(text));
+        next.add(kit.parseDraft(text));
       } catch {
         if (ticket === generation) {
-          status.textContent = `Could not read Draft ${i + 1}. Choose matching Offboardfirst JSON files of 1 MiB or less each.`;
+          add.disabled = false;
+          render();
+          const result = offset ? ' No drafts added. Your previous selection is intact.' : '';
+          status.textContent = `Could not read Draft ${offset + i + 1}.${result} Choose matching Offboardfirst JSON files of 1 MiB or less each.`;
         }
         return;
       }
     }
-    groups = input.groups;
-    matches = input.matches();
+    const previousOwners = input.owners.size;
+    input = next;
+    open.textContent = 'Replace drafts…';
+    add.hidden = add.disabled = false;
     files.forEach((file,i) => {
+      const number = offset + i + 1;
       const item = document.createElement('li');
       const label = document.createElement('label');
       const box = document.createElement('input');
       box.type = 'checkbox';
-      box.value = String(i + 1);
+      box.value = String(number);
       box.checked = true;
-      label.append(box, `Draft ${i + 1} · ${file.name}`);
+      label.append(box, `Draft ${number} · ${file.name}`);
       item.append(label);
       names.append(item);
     });
-    owner.add(new Option('All sections', ''));
-    owner.add(new Option('Unassigned', '0'));
-    for (const [name,id] of input.owners) owner.add(new Option(`Owner · ${name}`, String(id)));
+    if (!offset) {
+      owner.add(new Option('All sections', ''));
+      owner.add(new Option('Unassigned', '0'));
+    }
+    for (const [name,id] of input.owners) {
+      if (id > previousOwners) owner.add(new Option(`Owner · ${name}`, String(id)));
+    }
     owners.hidden = key.hidden = false;
     render();
-  };
+  }
   reset();
 }

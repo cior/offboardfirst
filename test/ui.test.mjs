@@ -2795,9 +2795,9 @@ test('save refuses dates and file sizes that could not be reopened', t => {
 });
 
 // jsdom lacks File.arrayBuffer and TextDecoder. Supply the same bytes a browser would read.
-function agendaPicker({get,w}) {
+function agendaPicker({get,w}, selector = '#agenda-files') {
   w.TextDecoder = TextDecoder;
-  const picker = get('#agenda-files');
+  const picker = get(selector);
   assert.equal(picker.multiple,true);
   return (...files) => {
     Object.defineProperty(picker,'files',{configurable:true,value:files.map((data,i) => {
@@ -3360,4 +3360,114 @@ test('private owner selection follows draft exclusions, preserves event IDs and 
   assert.equal(key.hidden,true);
   assert.equal(select.options.length,0);
   assert.equal(get('#agenda-owner-status').textContent,'');
+});
+
+test('adding drafts keeps filters, exclusions and event IDs even when a new deadline sorts first', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor), add = agendaPicker(editor,'#agenda-more');
+  const owner = get('#agenda-owner'), focus = get('#agenda-focus');
+  const preview = get('#agenda-preview'), calendar = get('#agenda-calendar');
+  assert.equal(get('#agenda-add').hidden,true);
+  fill();
+  enter('owner','Private team');
+  enter('action','Private note');
+  enter('due','2028-03-01');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  const earlier = JSON.parse(first);
+  earlier.details.project = 'Other project';
+  earlier.sections[0].due = '2028-02-29';
+  earlier.sections[1].owner = 'Private second';
+  await choose(first,first);
+  assert.equal(get('#agenda-add').hidden,false);
+  assert.equal(get('#agenda-open').textContent,'Replace drafts…');
+  get('#agenda-names input').click();
+  owner.selectedIndex = 2;
+  owner.dispatchEvent(new w.Event('change'));
+  get('#agenda-date').value = '2028-03-01';
+  focus.value = 'due';
+  focus.dispatchEvent(new w.Event('change'));
+  calendar.click();
+  const uid = (await files[1].text).match(/^UID:.+$/m)[0];
+
+  await add(JSON.stringify(earlier),first);
+  assert.equal(get('#agenda-names input').checked,false);
+  assert.match(get('#agenda-count').textContent,/3 of 4 included/);
+  assert.match(get('#agenda-warning').textContent,/Drafts 2 and 4/);
+  assert.equal(owner.selectedIndex,2);
+  assert.equal(owner.options.length,4);
+  assert.equal(owner.options[3].text,'Owner · Private second');
+  assert.match(preview.textContent,/Overdue or due today · Selected owner/);
+  assert.deepEqual(preview.textContent.match(/^- Draft \d/gm),['- Draft 3','- Draft 2','- Draft 4']);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  const events = await files[2].text;
+  const ids = events.match(/^UID:.+$/gm);
+  assert.equal(new Set(ids).size,3);
+  assert.equal(ids[1],uid);
+  assert.doesNotMatch(events + preview.textContent,/private|Acme|Northwind|refresh|Other project|Draft 1/i);
+  focus.value = 'overlaps';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.deepEqual(preview.textContent.match(/^- Draft \d/gm),['- Draft 2','- Draft 4']);
+  await choose(first);
+  assert.equal(get('#agenda-warning').textContent,'');
+  assert.equal(owner.value,'');
+  assert.equal(owner.options.length,3);
+  assert.match(get('#agenda-count').textContent,/1 of 1 included/);
+});
+
+test('a failed addition leaves no partial rows, owner options or project matches', async t => {
+  const editor = page(t);
+  const {get,w,enter,fill} = editor;
+  const files = captureDownloads(w);
+  const add = agendaPicker(editor,'#agenda-more');
+  fill();
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  await agendaPicker(editor)(first);
+  const preview = get('#agenda-preview').textContent;
+  const extra = JSON.parse(first);
+  extra.sections[0].owner = 'Discarded team';
+  await add(JSON.stringify(extra),'Private error');
+  assert.match(get('#agenda-status').textContent,/Could not read Draft 3\. No drafts added/);
+  assert.equal(get('#agenda-preview').textContent,preview);
+  assert.equal(get('#agenda-warning').textContent,'');
+  assert.equal(get('#agenda-owner').options.length,2);
+  assert.equal(get('#agenda-names').children.length,1);
+  assert.equal(get('#copy-agenda').disabled,false);
+  assert.equal(get('#agenda-calendar').disabled,false);
+  await add(first);
+  assert.match(get('#agenda-warning').textContent,/Drafts 1 and 2 may/);
+  assert.doesNotMatch(get('#agenda').textContent,/Discarded team|Private error/);
+});
+
+test('clear, reset and replacement take precedence over an unfinished addition', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  const choose = agendaPicker(editor), add = agendaPicker(editor,'#agenda-more');
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  const first = await files[0].text;
+  for (const reset of ['#agenda-clear','#clear',null]) {
+    await choose(first);
+    let finish;
+    const pending = add({name:'late.json',size:first.length,arrayBuffer:() => new Promise(resolve => finish = resolve)});
+    get('#agenda-date').dispatchEvent(new w.Event('change'));
+    assert.equal(get('#copy-agenda').disabled,true);
+    assert.equal(get('#agenda-calendar').disabled,true);
+    if (reset) get(reset).click();
+    else await choose(first);
+    finish(new TextEncoder().encode(first).buffer);
+    await pending;
+    assert.doesNotMatch(get('#agenda-names').textContent,/late.json/);
+    assert.equal(get('#agenda-add').hidden,Boolean(reset));
+    assert.equal(get('#agenda-add').disabled,false);
+    assert.equal(get('#agenda-calendar').disabled,Boolean(reset));
+    assert.equal(get('#agenda-names').children.length,reset ? 0 : 1);
+  }
 });

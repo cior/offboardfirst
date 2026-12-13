@@ -305,11 +305,9 @@ export function createKit() {
     return key !== undefined && key === projectKey(draft);
   }
 
-  // Keep project names local to file selection and the owner key separate from report rows.
-  function agendaInput() {
-    const groups: ReturnType<typeof statusRows>[] = [];
-    const projects = new Map<string, number[]>();
-    const owners = new Map<string, number>();
+  // Keep project matching keys and owner names separate from report rows.
+  function agendaInput(groups: ReturnType<typeof statusRows>[] = [],
+                       projects = new Map<string, number[]>(), owners = new Map<string, number>()) {
     function add(draft: Draft) {
       const number = groups.push(statusRows(draft.preset, checkedItems(draft), draft.sections, owners));
       const key = projectKey(draft);
@@ -321,7 +319,13 @@ export function createKit() {
     function matches() {
       return [...projects.values()].filter(numbers => numbers.length > 1);
     }
-    return {add, groups, matches, owners};
+    // Stage extra files together. A failed read must leave even the duplicate warnings intact.
+    function fork() {
+      const keys = new Map<string, number[]>();
+      for (const [key, numbers] of projects) keys.set(key, numbers.slice());
+      return agendaInput(groups.slice(), keys, new Map(owners));
+    }
+    return {add, groups, matches, owners, fork};
   }
   function agendaWarning(matches: number[][], excluded: ReadonlySet<number> = new Set()) {
     const active = matches.map(numbers => numbers.filter(n => !excluded.has(n))).filter(numbers => numbers.length > 1);
@@ -334,11 +338,11 @@ export function createKit() {
     focus?: string; excluded?: ReadonlySet<number>; through?: string; ownerId?: number;
   } = {}) {
     const {focus = 'all', excluded = new Set<number>(), through, ownerId} = options;
-    // Assign numbers and event IDs before exclusions. Only included drafts can share a deadline.
+    // Assign IDs before sorting so appending an earlier deadline cannot renumber existing events.
     const count = groups.length - excluded.size;
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
-      .sort(byDeadline).map((row,index) => ({...row,index}))
-      .filter(row => !excluded.has(row.draft));
+      .map((row,index) => ({...row,index}))
+      .filter(row => !excluded.has(row.draft)).sort(byDeadline);
     // Limit the pool before finding shared dates so hidden owners cannot create matches.
     const pool = ownerId === undefined ? all : all.filter(row => row.ownerId === ownerId);
     const ownerLabel = ownerId === undefined ? '' : ownerId === 0 ? ' · Unassigned' : ' · Selected owner';

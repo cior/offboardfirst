@@ -142,11 +142,13 @@ The reporting date defaults to your local day. It changes how deadlines are labe
 
 ### Plan a meeting across projects
 
-In the offline page, open **Plan a meeting across saved drafts** below **Client handoff**. Choose a meeting date and use **Choose drafts…** to select the latest JSON file for each project together. You can mix websites, web apps and retainers. The agenda uses only the selected files and leaves your current checklist untouched.
+In the offline page, open **Plan a meeting across saved drafts** below **Client handoff**. Choose a meeting date and use **Choose drafts…** to select the latest JSON file for each project. You can mix websites, web apps and retainers. The agenda uses only the selected files and leaves your current checklist untouched.
 
 Expand **Show filenames (private)** to match each draft number to its file. The browser determines the file order. Close that list before sharing your screen. **Copy agenda** copies only the report, even with the list open. Change the meeting date to see which deadlines will be overdue without reloading the files.
 
-Selecting new files replaces the agenda. If any file fails validation, the page clears the whole report. **Clear agenda** removes the report and filenames, resets the meeting date to today and restores **All open sections**. **Reset all** also clears the agenda.
+If projects live in separate folders, choose the first folder’s files, then use **Add drafts…** for the next folder. New drafts join the end of the list, even if their deadlines come first. Your filters, unchecked drafts and existing calendar event IDs stay in place. If any added file fails validation, the whole addition is skipped and you keep your previous agenda.
+
+**Replace drafts…** starts a fresh list. An invalid replacement clears the report. The page keeps project matching details in memory to flag possible duplicates across folders. **Clear agenda** removes the report and filenames, resets the meeting date to today and restores **All open sections**. **Reset all** also clears the agenda.
 
 For the same report in the terminal, give each file its own `--draft` flag.
 
@@ -168,7 +170,7 @@ Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file.
 
 If you select two snapshots of one project, the same deadline can appear twice. Look for a warning such as “Drafts 1 and 3 may belong to the same project.” Expand **Show filenames (private)** and uncheck the older draft. Check it again to put it back. The other drafts keep their original numbers and calendar event IDs.
 
-The agenda, calendar and warning update together. For example, if only drafts 1 and 3 have work due Friday, unchecking draft 1 removes Friday from **Dates shared across drafts**. Uncheck every draft and both exports pause until you include one again. Choosing a new set of files starts with all drafts included.
+The agenda, calendar and warning update together. For example, if only drafts 1 and 3 have work due Friday, unchecking draft 1 removes Friday from **Dates shared across drafts**. Uncheck every draft and both exports pause until you include one again. Replacing the list starts with all drafts included.
 
 In the CLI, leave out the older file’s `--draft` argument. The warning goes to standard error and stays out of copied agendas and calendar files.
 
@@ -226,7 +228,7 @@ node dist/cli.js agenda --draft site.json --draft app.json --unassigned --focus 
 node dist/cli.js calendar --draft site.json --draft app.json --owner "Design team" --focus range --as-of 2028-02-28 --through 2028-03-03 --out team.ics
 ```
 
-Names are case-sensitive and ignore spaces at either end. **Dates shared across drafts** requires matching work in at least two included drafts for the selected owner. The list keeps owners from excluded drafts so you can include those drafts again. Choosing new files resets the owner filter. Use the offline page to keep names out of shell history.
+Names are case-sensitive and ignore spaces at either end. **Dates shared across drafts** requires matching work in at least two included drafts for the selected owner. The list keeps owners from excluded drafts so you can include those drafts again. Replacing the list resets the owner filter. Use the offline page to keep names out of shell history.
 
 ### Plan one week of handoffs
 
@@ -475,7 +477,7 @@ node dist/cli.js calendar --draft site.json --draft app.json --focus due --as-of
 
 The calendar command uses `--as-of` as the cutoff for `--focus due` or the first day for `--focus range`. Both default to today. With `--focus gaps`, only dated sections missing an owner become events. Use the text agenda to see undated work.
 
-The command requires a new output file. If a draft is invalid, a file is repeated or no matching section has a due date, it writes nothing. Each command run or new file selection creates fresh event IDs. Import the snapshot only once to avoid duplicates.
+The command requires a new output file. If a draft is invalid, a file is repeated or no matching section has a due date, it writes nothing. Each command run or replacement of the full agenda creates fresh event IDs. Import the snapshot only once to avoid duplicates.
 
 ## Command line
 

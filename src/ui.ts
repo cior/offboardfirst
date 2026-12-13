@@ -722,7 +722,7 @@ export function buildUi() {
 </section>
 <details id="agenda">
 <summary>Plan a meeting across saved drafts</summary>
-<small>Choose one JSON draft per project. Only saved files count. Your current checklist stays unchanged.</small>
+<small>Choose one JSON draft per project. Use Add drafts to include files from another folder. Your current checklist stays unchanged.</small>
 <div class="actions">
 <label>Meeting date <input id="agenda-date" type="date" max="9999-12-31" autocomplete="off" required></label>
 <label>Include in agenda and calendar
@@ -740,6 +740,8 @@ export function buildUi() {
 <input id="agenda-through" type="date" max="9999-12-31" autocomplete="off"></label>
 <button id="agenda-open">Choose drafts…</button>
 <input hidden type="file" id="agenda-files" accept=".json,application/json" multiple>
+<button id="agenda-add" hidden>Add drafts…</button>
+<input hidden type="file" id="agenda-more" accept=".json,application/json" multiple>
 <button id="agenda-clear">Clear agenda</button>
 </div>
 <div id="agenda-overlaps" hidden><small>Each overlap number groups sections with the same owner and due date in two or more included drafts. Names are case-sensitive. The agenda shows which sections share an owner without naming them.</small></div>
