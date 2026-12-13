@@ -162,7 +162,10 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   // Keep the paired values out of the page until the reviewer opens the private comparison.
   conflicts.addEventListener('toggle', () => {
     pairs.replaceChildren();
-    if (!conflicts.open || !pending) return;
+    if (!pending) return;
+    // Never apply a replacement hidden by closing the private comparison.
+    updateSelection();
+    if (!conflicts.open) return;
     for (const {index,name,local,incoming} of differences) {
       const row = document.createElement('section');
       const heading = document.createElement('h3');
@@ -175,6 +178,8 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
         line.append(label,entry);
         row.append(line);
       }
+      const box = offer(row,`${index}-${name}`,'Replace with selected draft');
+      box.setAttribute('aria-label', `Replace with selected draft · ${heading.textContent}`);
       const jump = document.createElement('button');
       jump.textContent = 'Go to current field';
       jump.setAttribute('aria-label', `Go to current field · ${heading.textContent}`);
@@ -190,7 +195,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   function offerAlternatives(current: Draft, draft: Draft, count: number) {
     if (!kit.sameProject(current,draft)) {
       match.hidden = false;
-      match.textContent = 'To track changes or add selected entries, both drafts need the same project type, client and project name. Names and agency must match, including case.';
+      match.textContent = 'To track changes or apply selected entries, both drafts need the same project type, client and project name. Names and agency must match, including case.';
       return;
     }
     recap.hidden = false;
@@ -222,7 +227,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       `Compare filled follow-ups (private) · ${differences.length} difference${differences.length === 1 ? '' : 's'}`;
     additions.hidden = !count;
     followUps.hidden = !proposed.length;
-    options.hidden = !count && !proposed.length;
+    options.hidden = !count && !proposed.length && !differences.length;
     byId('draft-additions-title').textContent = `Add confirmations (${count} available)`;
     byId('draft-follow-ups-title').textContent = `Fill blank follow-ups (private, ${proposed.length} available)`;
   }
@@ -352,36 +357,44 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     byId('draft-open').focus();
   };
   function selection() {
-    const checks = new Set(boxes(choices).filter(box => box.checked).map(box => box.value));
+    const selected = (group: Element) => new Set(boxes(group).filter(box => box.checked).map(box => box.value));
+    const checks = selected(choices);
+    const overwrites = selected(pairs);
+    const replacements = differences.filter(({index,name}) => overwrites.has(`${index}-${name}`));
     const blanks = proposed.filter(({box}) => box.checked);
-    const describe = (n: number, noun: string) => n ? `${n} selected ${noun}${n === 1 ? '' : 's'}` : '';
-    const label = [describe(checks.size,'check'),describe(blanks.length,'field')].filter(Boolean).join(' and ');
-    return {checks,blanks,label};
+    const overwrite = replacements.length > 0;
+    const describe = (n: number, noun: string) => n ? `${n} ${overwrite ? '' : 'selected '}${noun}${n === 1 ? '' : 's'}` : '';
+    const label = [describe(replacements.length,'replacement'),describe(checks.size,'check'),
+      describe(blanks.length,overwrite ? 'blank field' : 'field')].filter(Boolean).join(overwrite ? ' · ' : ' and ');
+    return {checks,edits:[...blanks,...replacements],label,overwrite};
   }
-  options.onchange = () => {
-    const {label} = selection();
+  function updateSelection() {
+    const {label,overwrite} = selection();
     add.disabled = !label;
-    add.textContent = label ? `Add ${label}` : 'Add selection';
+    add.textContent = label ? `${overwrite ? 'Apply' : 'Add'} ${label}` : 'Add selection';
     replace.disabled = Boolean(label);
     updateTrackingOption();
     status.textContent = label ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
-  };
+  }
+  options.onchange = updateSelection;
   add.onclick = () => {
     const current = snapshot();
     if (!pending || !kit.sameProject(current,pending)) return;
-    const {checks,blanks,label} = selection();
-    if (!label) return;
+    const {checks,edits,label,overwrite} = selection();
+    if (!label || (overwrite && !conflicts.open)) return;
     // Check the complete selection before writing anything to the form.
-    for (const {index,name} of blanks) {
+    for (const entry of edits) {
+      const {index,name} = entry;
       const input = followUp(panel.children[index]!,name);
-      if (input.value.trim() || !input.validity.valid) {
+      const changed = 'local' in entry ? input.value !== entry.local : Boolean(input.value.trim());
+      if (changed || !input.validity.valid) {
         clearReview('A field changed. Open the draft again to review it.');
         refresh();
         return;
       }
       current.sections[index]![name] = pending.sections[index]![name];
     }
-    if (blanks.length) {
+    if (edits.length) {
       current.sections.forEach(({items},i) => items.forEach((item,j) => {
         if (checks.has(`${i}-${j}`)) item.checked = true;
       }));
@@ -393,10 +406,10 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     for (const box of boxes(panel)) {
       if (checks.has(box.value)) box.checked = true;
     }
-    for (const {index,name} of blanks) followUp(panel.children[index]!,name).value = current.sections[index]![name];
+    for (const {index,name} of edits) followUp(panel.children[index]!,name).value = current.sections[index]![name];
     clearReview();
     refresh();
-    status.textContent = `Added ${label}. Save a draft to keep your changes.`;
+    status.textContent = `${overwrite ? 'Applied' : 'Added'} ${label}. Save a draft to keep your changes.`;
     byId('draft-open').focus();
   };
   replace.onclick = () => {

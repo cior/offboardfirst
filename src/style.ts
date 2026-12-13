@@ -21,11 +21,12 @@ form,article,#outputs,#draft,#agenda { background:var(--paper); padding:clamp(18
 #draft { margin-top:14px; overflow-wrap:anywhere }
 #draft .actions,#draft-status:not(:empty),#draft-summary { margin-top:12px }
 #draft-status { font-size:14px }
-#draft-conflicts,#draft-options,#draft-full { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:14px }
+#draft-options,#draft-full { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:14px }
 #draft-pairs section { margin-top:12px; padding:12px; background:#f3f5f0; border-radius:8px }
 #draft-pairs h3 { font-size:14px }
 #draft-pairs p { margin:8px 0; color:var(--sub) }
 #draft-pairs bdi { display:block; white-space:pre-wrap; color:var(--ink) }
+#draft-pairs label { margin-bottom:12px }
 #draft-options details { margin-bottom:12px }
 #draft-full,#draft-options legend { font-weight:650 }
 #draft-options fieldset { min-width:0; margin:12px 0; padding:0; border:0 }

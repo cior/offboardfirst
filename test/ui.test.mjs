@@ -1693,7 +1693,8 @@ test('private comparison shows only differing filled values and jumps to the rig
   const before = get('#markdown').textContent;
   get('#meeting-start').click();
   await openDraft(p,JSON.stringify(other));
-  assert.equal(get('#draft-options').hidden,true);
+  assert.equal(get('#draft-options').hidden,false);
+  assert.equal(get('#draft-add').disabled,true);
   assert.equal(get('#draft-conflicts').hidden,false);
   assert.equal(get('#draft-conflicts').open,false);
   assert.match(get('#draft-conflicts-title').textContent,/private.*3 differences/);
@@ -1725,6 +1726,87 @@ test('private comparison shows only differing filled values and jumps to the rig
   assert.equal(get('#draft-pairs').textContent,'');
   assert.equal(get('#draft-review').hidden,true);
   assertUnsaved(p,true);
+});
+
+test('accepting a revised deadline keeps other filled entries, local checks and private details', async t => {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('action','Keep this note');
+  enter('due','2028-02-29');
+  get('#groups input').click();
+  get('#draft-save').click();
+  const local = JSON.parse(await files[0].text);
+  const other = structuredClone(local);
+  other.details.contact = 'Other desk';
+  other.sections[0].items[0].checked = false;
+  Object.assign(other.sections[0],{owner:'Billing',action:'Private receipt',due:'2028-03-01'});
+  await openDraft(p,JSON.stringify(other));
+  await toggleComparison(p);
+  assert.equal(get('#draft-pairs :checked'),null);
+  get('#draft-pairs [value="0-due"]').click();
+  assert.equal(get('#draft-add').textContent,'Apply 1 replacement');
+  assert.equal(get('#draft-track').disabled,true);
+  assert.equal(get('#draft-replace').disabled,true);
+  assertUnsaved(p,false);
+  await toggleComparison(p);
+  assert.equal(get('#draft-pairs').textContent,'');
+  assert.equal(get('#draft-add').disabled,true);
+  assert.equal(get('#draft-track').disabled,false);
+  assert.equal(get('#draft-replace').disabled,false);
+  await toggleComparison(p);
+  assert.equal(get('#draft-pairs :checked'),null);
+  get('#draft-pairs [value="0-due"]').click();
+  get('#draft-add').click();
+  assertUnsaved(p,true);
+  assert.match(get('#dates').textContent,/2028-03-01/);
+  assert.doesNotMatch(get('#dates').textContent,/2028-02-29/);
+  get('#draft-save').click();
+  local.sections[0].due = '2028-03-01';
+  assert.deepEqual(JSON.parse(await files[1].text),local);
+});
+
+test('mixed replacements, blanks and checks apply together only if the reviewed values still match', async t => {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('action','Old note',1);
+  get('#draft-save').click();
+  const other = JSON.parse(await files[0].text);
+  Object.assign(other.sections[0],{owner:'Studio',due:'2028-02-29'});
+  other.sections[1].action = 'Send <b>receipt</b>';
+  other.sections[1].items[0].checked = true;
+  get('#meeting-start').click();
+  async function selectAll() {
+    await openDraft(p,JSON.stringify(other));
+    get('#draft-choices input').click();
+    get('#draft-fields input').click();
+    await toggleComparison(p);
+    get('#draft-pairs [value="0-owner"]').click();
+    get('#draft-pairs [value="1-action"]').click();
+    assert.equal(get('#draft-add').textContent,'Apply 2 replacements · 1 check · 1 blank field');
+  }
+  await selectAll();
+  const note = w.document.querySelectorAll('#groups [name=action]')[1];
+  note.value = 'Later edit';
+  get('#draft-add').click();
+  assert.match(get('#draft-status').textContent,/field changed/);
+  assert.equal(get('[name=owner]').value,'Design');
+  assert.equal(get('[name=due]').value,'');
+  assert.equal(note.value,'Later edit');
+  assert.equal(get('#progress').value,0);
+  await selectAll();
+  get('#draft-add').click();
+  assert.match(get('#meeting-report').textContent,/Changed owner[\s\S]*Changed open items/);
+  for (const id of ['meeting-report','update','draft-status']) {
+    assert.doesNotMatch(get('#'+id).textContent,/Design|Studio|receipt|Later edit/);
+  }
+  get('#draft-save').click();
+  assert.deepEqual(JSON.parse(await files[1].text),other);
 });
 
 test('private differences never become additions or carry over to a different or invalid draft', async t => {
@@ -1969,33 +2051,40 @@ test('a field populated during review blocks the whole selection, even without a
   assert.equal(get('#draft-review').hidden,true);
 });
 
-test('an oversized selection applies nothing and can be narrowed without reloading', async t => {
-  const p = page(t);
-  const {get,w,fill,enter} = p;
-  const files = captureDownloads(w);
-  fill();
-  enter('contact','x'.repeat(550000));
-  get('#draft-save').click();
-  const other = JSON.parse(await files[0].text);
-  other.details.contact = '';
-  other.sections[0].action = 'é'.repeat(260000);
-  other.sections[0].owner = 'Design';
-  other.sections[0].items[0].checked = true;
-  await openDraft(p,JSON.stringify(other));
-  get('#draft-choices input').click();
-  get('#draft-fields [value="0-owner"]').click();
-  get('#draft-fields [value="0-action"]').click();
-  get('#draft-add').click();
-  assert.match(get('#draft-status').textContent,/exceed 1 MiB/);
-  assert.equal(get('#progress').value,0);
-  assert.equal(get('[name=owner]').value,'');
-  assertUnsaved(p,false);
-  get('#draft-fields [value="0-action"]').click();
-  get('#draft-add').click();
-  assert.equal(get('#progress').value,1);
-  assert.equal(get('[name=owner]').value,'Design');
-  assert.equal(get('[name=action]').value,'');
-});
+for (const note of ['', 'Local note']) {
+  test(`oversized ${note ? 'replacement' : 'addition'} blocks the whole selection until narrowed`, async t => {
+    const p = page(t);
+    const {get,w,fill,enter} = p;
+    const files = captureDownloads(w);
+    fill();
+    enter('contact','x'.repeat(550000));
+    enter('action',note);
+    get('#draft-save').click();
+    const other = JSON.parse(await files[0].text);
+    other.details.contact = '';
+    other.sections[0].action = 'é'.repeat(260000);
+    other.sections[0].owner = 'Design';
+    other.sections[0].items[0].checked = true;
+    await openDraft(p,JSON.stringify(other));
+    get('#draft-choices input').click();
+    get('#draft-fields [value="0-owner"]').click();
+    if (note) await toggleComparison(p);
+    const action = get(note ? '#draft-pairs [value="0-action"]' : '#draft-fields [value="0-action"]');
+    action.click();
+    get('#draft-add').click();
+    assert.match(get('#draft-status').textContent,/exceed 1 MiB/);
+    assert.equal(get('#progress').value,0);
+    assert.equal(get('[name=owner]').value,'');
+    assertUnsaved(p,false);
+    if (note) await toggleComparison(p);
+    else action.click();
+    assert.equal(get('#draft-add').textContent,'Add 1 selected check and 1 selected field');
+    get('#draft-add').click();
+    assert.equal(get('#progress').value,1);
+    assert.equal(get('[name=owner]').value,'Design');
+    assert.equal(get('[name=action]').value,note);
+  });
+}
 
 test('adding checks or follow-ups requires matching project details and checklist type', async t => {
   const p = page(t);

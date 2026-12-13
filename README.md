@@ -70,19 +70,23 @@ Suppose you confirmed the file transfer and recorded a billing owner. A teammate
 3. Expand **Fill blank follow-ups (private)** and select the renewal date. This preview shows the actual values, including names and notes. Review it privately.
 4. Check the counts on the **Add** button and choose it to apply your selection. Save a new draft to keep the result.
 
-You can use either list on its own. Each appears only when it has something to offer. Nothing starts selected. Your existing checks, project details and filled fields stay in place. An active meeting recap records the changes. Clear your selection to enable full replacement again.
+You can use either list on its own. Each appears only when it has something to offer. Nothing starts selected. These two lists preserve your existing checks, project details and filled fields. An active meeting recap records the changes. Clear your selection to enable full replacement again.
 
 The follow-up list offers an owner, due date or open items only where your corresponding field is blank. Spaces alone count as blank. Adding open items reopens a completed section without unchecking any tasks. Imported owners and notes appear in the full handoff and printable handout. If the combined draft would exceed 1 MiB, choose fewer fields and try again.
 
 Both drafts need the same project type, client, project name and agency. Client and project names are required. Both agency fields can be blank. Names are case-sensitive and ignore spaces at either end. Matching names alone cannot verify that the files belong together.
 
-### Compare two entries before you edit
+### Take a revised deadline without replacing the whole draft
 
-If you and a teammate entered different billing owners, open their draft and expand **Compare filled follow-ups (private)**. Each pair shows **Current** above **Selected draft**. Review it privately because it shows actual names and notes, even for sections hidden by the owner filter.
+If a teammate moved a renewal from Friday to Monday, open their draft and expand **Compare filled follow-ups (private)**. Each pair shows **Current** above **Selected draft**. Review it privately because it shows actual names and notes, even for sections hidden by the owner filter.
 
 The comparison appears for matching projects when both drafts have a different nonblank owner, due date or open item in the same section. It ignores spaces at either end. Adding checks or filling blanks keeps your version of each pair.
 
-Choose **Go to current field** to jump to the checklist without changing anything. Editing closes the review and discards any pending selection, so apply any additions you want to keep first. **Replace current work** still loads the entire selected draft.
+Under the billing due date, check **Replace with selected draft** and choose **Apply 1 replacement**. Your deadline moves to Monday. Your billing owner and open items stay as you entered them. Save a new draft to keep the change.
+
+You can also select owners and open items, and combine replacements with confirmations and blank fields. Each replacement overwrites the entire field. Check the counts on **Apply** before continuing. Closing the private comparison clears replacement choices and keeps any additions selected.
+
+To edit by hand, choose **Go to current field**. Editing the checklist closes the review and discards the selection. **Replace current work** still loads the entire selected draft.
 
 ### Export a saved draft to Markdown
 
