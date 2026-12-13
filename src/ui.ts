@@ -35,6 +35,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const weekdays = byId('move-weekdays') as HTMLInputElement;
   const firstDue = byId('first-due') as HTMLInputElement;
   const proposal = byId('move-preview');
+  const moveWarning = byId('move-warning');
   const applyMove = byId('apply-move') as HTMLButtonElement;
   const undoReview = byId('undo-review') as HTMLDetailsElement;
   const undoPreview = byId('undo-preview');
@@ -92,7 +93,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     moveChoices.replaceChildren();
     moveFrom.textContent = '';
     weekdays.checked = false;
-    firstDue.value = proposal.textContent = '';
+    firstDue.value = proposal.textContent = moveWarning.textContent = '';
     applyMove.disabled = true;
     move.open = false;
   }
@@ -139,7 +140,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     return new Date(firstMonday + days * dayMs).toISOString().split('T')[0]!;
   }
 
-  function reviewMove(events: ReturnType<typeof kit.deadlines>) {
+  function reviewMove(events: ReturnType<typeof kit.deadlines>, followUps: readonly {owner: string}[]) {
     move.hidden = !events.length;
     if (!events.length) return;
     // Keep the selection across unrelated edits and exports until the deadline list changes.
@@ -157,7 +158,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     }
     const previewMove = () => {
       applyMove.disabled = true;
-      proposal.textContent = '';
+      proposal.textContent = moveWarning.textContent = '';
       const boxes = moveChoices.querySelectorAll<HTMLInputElement>('input:checked');
       const selected = new Set(Array.from(boxes, box => Number(box.value)));
       const moving = events.filter(event => selected.has(event.index));
@@ -192,13 +193,23 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       const offset = dayIndex(target,weekLength) - dayIndex(from,weekLength);
       const changes = moving.map(({index,summary,due}) => ({
         field:panel.children[index]!.querySelector<HTMLInputElement>('[name=due]')!,
-        summary, due, next:dateAt(dayIndex(due,weekLength) + offset,weekLength),
+        index, summary, due, next:dateAt(dayIndex(due,weekLength) + offset,weekLength),
       }));
       if (changes.some(({next}) => !kit.validDate(next))) {
         proposal.textContent = 'A deadline would fall after 9999-12-31. Choose an earlier date.';
         return;
       }
       proposal.textContent = changes.map(({summary,due,next}) => `${due} → ${next}  ${summary}`).join('\n');
+      // List each fixed deadline once, even if several sections move onto it.
+      const overlaps = events.flatMap(({index, due, summary}) => {
+        if (selected.has(index)) return [];
+        const arriving = changes.filter(change => change.next === due);
+        if (!arriving.length) return [];
+        const owner = followUps[index]!.owner;
+        const sameOwner = owner && arriving.some(change => followUps[change.index]!.owner === owner);
+        return [`${due} · ${summary}${sameOwner ? ' · Same owner' : ''}`];
+      });
+      if (overlaps.length) moveWarning.textContent = ['New dates overlap fixed deadlines', ...overlaps].join('\n');
       applyMove.disabled = false;
       return changes;
     };
@@ -207,27 +218,26 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       dateStatus.textContent = '';
       previewMove();
     };
-    applyMove.onclick = () => {
-      const reviewed = proposal.textContent;
-      const changes = previewMove();
-      if (!changes || reviewed !== proposal.textContent) return;
-      if (changes.some(({field,due}) => field.value !== due)) {
-        panel.dispatchEvent(new Event('input',{bubbles:true}));
-        dateStatus.textContent = 'A deadline changed. Review the dates again.';
-        return;
-      }
-      for (const {field,next} of changes) field.value = next;
-      lastMove = changes;
-      undoPreview.textContent = changes.map(({summary,due,next}) => `${next} → ${due}  ${summary}`).join('\n');
-      undoReview.open = false;
-      undoReview.hidden = false;
-      // Refresh every output and cancel any pending replacement as for a manual edit.
-      panel.dispatchEvent(new Event('input',{bubbles:true}));
-      dateStatus.textContent = 'Due dates moved. Save a draft to keep the changes.';
-      move.querySelector('summary')!.focus();
-    };
-    previewMove();
+    return previewMove();
   }
+  applyMove.onclick = () => {
+    const reviewed = proposal.textContent, warning = moveWarning.textContent;
+    // Recheck fixed deadlines and owners too, even if an input event was missed.
+    const {changes} = refresh();
+    if (!changes || reviewed !== proposal.textContent || warning !== moveWarning.textContent) {
+      dateStatus.textContent = 'The preview changed. Review the dates again.';
+      return;
+    }
+    for (const {field,next} of changes) field.value = next;
+    lastMove = changes;
+    undoPreview.textContent = changes.map(({summary,due,next}) => `${next} → ${due}  ${summary}`).join('\n');
+    undoReview.open = false;
+    undoReview.hidden = false;
+    // Refresh every output and cancel any pending replacement as for a manual edit.
+    panel.dispatchEvent(new Event('input',{bubbles:true}));
+    dateStatus.textContent = 'Due dates moved. Save a draft to keep the changes.';
+    move.querySelector('summary')!.focus();
+  };
   byId('cancel-move').onclick = () => {
     resetMove();
     refresh();
@@ -338,7 +348,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const dates = events.map(event => `${event.due}  ${event.summary}`).join('\n');
     if (dates !== byId('dates').textContent) resetMove();
     byId('dates').textContent = dates;
-    reviewMove(events);
+    const changes = reviewMove(events, followUps);
     byId('dates').hidden = !events.length;
     byId('dates-empty').hidden = Boolean(events.length);
     downloadDates.disabled = !events.length;
@@ -355,7 +365,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     byId('hint').hidden = ready;
     preview.value = ready ? kit.message(fields) : '';
     byId('markdown').textContent = ready ? kit.bundle(key, fields, checked, followUps) : '';
-    return {events, key, fields, checked, followUps, ready};
+    return {events, changes, key, fields, checked, followUps, ready};
   }
   form.addEventListener('submit', event => event.preventDefault());
   const editor = byId('editor');
@@ -653,6 +663,7 @@ export function buildUi() {
 <label>Move the earliest selected deadline <span id="move-from"></span> to
 <input id="first-due" type="date" min="0001-01-01" max="9999-12-31" autocomplete="off"></label>
 <pre id="move-preview" aria-live="polite"></pre>
+<p id="move-warning" role="status"></p>
 <div class="actions"><button id="apply-move" disabled>Apply new dates</button><button id="cancel-move">Cancel</button></div>
 </details>
 <details id="undo-review" hidden>

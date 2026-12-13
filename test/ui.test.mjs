@@ -814,6 +814,79 @@ test('a fixed deadline stays in the calendar and draft when other sections move'
   assert.deepEqual(JSON.parse(await files[3].text),original);
 });
 
+test('moving onto a fixed deadline warns once, keeps owners private and still allows apply and undo', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const warning = get('#move-warning');
+  enter('due','2028-03-03');
+  enter('due','2028-03-06',1);
+  enter('due','2028-03-03',2);
+  enter('action','Private renewal details',1);
+  for (const box of get('#group-1').parentElement.querySelectorAll('input[type=checkbox]')) box.click();
+  proposeMove(editor,'2028-03-06');
+  assert.equal(warning.textContent,''); // Billing would move too.
+  get('#move-choices input[value="1"]').click();
+  const expected = 'New dates overlap fixed deadlines\n2028-03-06 · Handoff: DNS, hosting & billing ownership';
+  assert.equal(warning.textContent,expected);
+  enter('owner','Studio',1);
+  enter('owner','studio',2);
+  assert.equal(warning.textContent,expected);
+  enter('owner',' Studio ',2);
+  assert.equal(warning.textContent,expected + ' · Same owner');
+  assert.equal(get('#apply-move').disabled,false);
+  const dates = () => [...w.document.querySelectorAll('[name=due]')].map(input => input.value);
+  const before = dates();
+  get('#apply-move').click();
+  assert.deepEqual(dates(),['2028-03-06','2028-03-06','2028-03-06','']);
+  assert.equal(warning.textContent,'');
+  get('#undo-move').click();
+  assert.deepEqual(dates(),before);
+});
+
+test('weekday moves recompute fixed overlaps and clear warnings on invalid targets or cancellation', t => {
+  const editor = page(t);
+  const {get,enter} = editor;
+  enter('due','2028-03-02');
+  enter('due','2028-03-03',1);
+  enter('due','2028-03-06',2);
+  enter('due','2028-03-06',3);
+  const warning = get('#move-warning');
+  proposeMove(editor,'2028-03-03');
+  for (const i of [2,3]) get(`#move-choices input[value="${i}"]`).click();
+  assert.equal(warning.textContent,'');
+  get('#move-weekdays').click();
+  assert.match(warning.textContent,/2028-03-06 .*Agency access.*\n2028-03-06 .*Post-launch/);
+  proposeMove(editor,'2028-03-04');
+  assert.equal(warning.textContent,'');
+  proposeMove(editor,'2028-03-03');
+  assert.match(warning.textContent,/Agency access/);
+  get('#cancel-move').click();
+  assert.equal(warning.textContent,'');
+});
+
+test('a silent change to a fixed date or owner requires a fresh review before moving', t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  enter('due','2028-03-03');
+  enter('owner','Studio');
+  enter('due','2028-03-07',1);
+  const [transfer,billing] = w.document.querySelectorAll('[name=due]');
+  proposeMove(editor,'2028-03-06');
+  get('#move-choices input[value="1"]').click();
+  billing.value = '2028-03-06';
+  get('#apply-move').click();
+  assert.equal(transfer.value,'2028-03-03');
+  assert.match(get('#date-status').textContent,/Review the dates/);
+  proposeMove(editor,'2028-03-06');
+  get('#move-choices input[value="1"]').click();
+  w.document.querySelectorAll('[name=owner]')[1].value = 'Studio';
+  get('#apply-move').click();
+  assert.equal(transfer.value,'2028-03-03');
+  assert.match(get('#move-warning').textContent,/Same owner/);
+  get('#apply-move').click();
+  assert.equal(transfer.value,'2028-03-06');
+});
+
 test('tied dates can move separately and empty or cancelled selections cannot leak into a new move', t => {
   const editor = page(t);
   const {get,enter,w} = editor;
