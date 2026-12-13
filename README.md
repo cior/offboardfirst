@@ -276,7 +276,23 @@ Under **Review and copy open work**, choose the team, set **Copy format** to **M
 - [ ] Follow-up: Send final logo
 ```
 
-Owners and notes are included, so check who can see the ticket. The ticket and the offline page don't sync. Choose **Plain text** to switch back.
+Owners and notes are included by default, so check who can see the ticket. The ticket and the offline page don't sync. Choose **Plain text** to switch back.
+
+### Share tasks without owners or notes
+
+If a ticket is visible to a wider team, select **Omit owners and notes from open work** before copying. You can still filter by owner. Both copy formats keep the selected sections, unchecked tasks and due dates. Each section with open items gets a reminder in place of the note, even when all its standard tasks are complete.
+
+For example, the transfer above becomes
+
+```md
+### Repository & asset transfer
+
+**Due:** 2028-02-29
+
+- [ ] Follow-up: Review open items privately
+```
+
+Review the preview before sharing. The owner selector still shows names on screen. This choice stays on when you open another draft in the same page until you uncheck it or choose **Reset all**. Saved drafts, printable handouts and the full Markdown handoff still contain owners and notes.
 
 ### Export open work from a saved draft
 
@@ -289,7 +305,13 @@ node dist/cli.js work --draft handoff.json --unassigned --out unassigned.txt
 
 The first command saves a Markdown checklist for **Design team**. The second saves plain text for sections without an owner. Owner names are case-sensitive and ignore spaces at either end. Without either filter, the file includes all open work, regardless of the filter used when saving the draft.
 
-Review the file before sharing. It includes owners, dates and open items for the selected sections. Use a new output filename. If nothing matches, the command exits with code 2 and writes nothing. To share progress without names or notes, use `status`.
+Add `--omit-owners-and-notes` to share the tasks and dates with a reminder in place of each note. For a shorter summary with counts instead of task wording, use `status`.
+
+```sh
+node dist/cli.js work --draft handoff.json --format markdown --omit-owners-and-notes --out shared.md
+```
+
+Review the file before sharing. Use a new output filename. If nothing matches, the command exits with code 2 and writes nothing.
 
 ## Put due dates on your calendar
 

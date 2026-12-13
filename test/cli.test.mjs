@@ -84,6 +84,8 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   assert.equal(readFileSync(path,'utf8'),original);
   reject(/either --owner or --unassigned/,'--owner','Private team','--unassigned','--out',out);
   reject(/Duplicate option/,'--unassigned','--out',out,'--unassigned');
+  reject(/Duplicate option/,'--omit-owners-and-notes','--out',out,'--omit-owners-and-notes');
+  reject(/No open work/,'--out',out,'--owner','Other team','--omit-owners-and-notes');
   reject(/Missing value/,'--out',out,'--owner','  ');
   reject(/Choose --format/,'--out',out,'--format','html');
   reject(/No open work/,'--out',out,'--owner','private team');
@@ -96,6 +98,7 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   saved.sections[0].due = '2028-02-31';
   writeFileSync(path,JSON.stringify(saved));
   reject(/Could not read draft/,'--out',out);
+  reject(/Could not read draft/,'--out',out,'--omit-owners-and-notes');
 });
 test('handouts require a valid named draft and a new output file', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));

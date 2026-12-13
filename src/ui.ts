@@ -20,6 +20,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const work = byId('work');
   const workOwner = byId('work-owner') as HTMLSelectElement;
   const workFormat = byId('work-format') as HTMLSelectElement;
+  const omitOwnersAndNotes = byId('work-omit') as HTMLInputElement;
   const namedOwners = byId('named-owners');
   const workEmpty = byId('work-empty');
   const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
@@ -301,7 +302,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const allOwners = workOwner.value === 'all';
     const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
     const format = workFormat.value === 'markdown' ? 'markdown' : 'text';
-    const openWork = workOwner.value ? kit.openWork(key, checked, followUps, owner, format) : '';
+    const openWork = workOwner.value ? kit.openWork(key, checked, followUps, owner, format, omitOwnersAndNotes.checked) : '';
     work.textContent = openWork;
     work.hidden = !openWork;
     copyWork.disabled = !openWork;
@@ -369,6 +370,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   byId('clear').onclick = () => {
     if (!confirmClear(true)) return;
     form.reset();
+    omitOwnersAndNotes.checked = false;
     activePreset = '';
     refresh();
     (form.elements.namedItem('client') as HTMLInputElement).focus();
@@ -521,7 +523,7 @@ export function buildUi() {
 <template id="follow-up">
 <details>
 <summary>Add follow-up</summary>
-<small>Included in Markdown and the open work list. Leave out passwords and access codes.</small>
+<small>Included in the full handoff and, by default, the open work list. Leave out passwords and access codes.</small>
 <div class="follow-up">
 <label>Owner<input name="owner" autocomplete="off" placeholder="e.g. Project lead"></label>
 <label>Due date<input name="due" type="date" max="9999-12-31" autocomplete="off"></label>
@@ -562,7 +564,8 @@ export function buildUi() {
 <option value="text">Plain text</option>
 <option value="markdown">Markdown task list</option>
 </select></label>
-<small>Review owners, notes and dates before copying. The client handoff and calendar still cover the whole project.</small>
+<label class="omit"><input type="checkbox" id="work-omit" autocomplete="off" aria-describedby="work-hint">Omit owners and notes from open work</label>
+<small id="work-hint">When checked, the list keeps due dates and replaces notes with a reminder to review open items privately. The full handoff and saved drafts still include owners and notes.</small>
 <pre id="work"></pre>
 <p id="work-empty" role="status" hidden></p>
 <button data-copy="work" disabled>Copy open work</button>

@@ -94,7 +94,7 @@ export function createKit() {
     return groups;
   }
   function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
-                    selectedOwner?: string, format: 'text' | 'markdown' = 'text') {
+                    selectedOwner?: string, format: 'text' | 'markdown' = 'text', omitOwnersAndNotes = false) {
     const groups = openSections(key, checked, followUps);
     // An empty owner means unassigned. Only an omitted filter includes every section.
     const visible = selectedOwner === undefined ? groups :
@@ -102,6 +102,11 @@ export function createKit() {
     // Keep pasted names and notes from becoming literal @mentions or #references.
     const ticketText = (value: string) => markdown(value).replace(/[@#]/g, char => char === '@' ? '&#64;' : '&#35;');
     return visible.map(({title, remaining, action, owner, due}) => {
+      // Filter first so the recipient gets only their sections, including note-only work.
+      if (omitOwnersAndNotes) {
+        owner = '';
+        if (action) action = 'Review open items privately';
+      }
       if (format === 'markdown') {
         const lines = [`### ${title}`, ''];
         const details = [];
