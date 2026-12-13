@@ -2971,6 +2971,14 @@ test('offline meeting agenda matches the CLI and keeps the filename key out of b
     assert.equal(result.status,0,result.stderr);
     assert.equal(preview.textContent + '\n',result.stdout);
     assert.doesNotMatch(preview.textContent,/Private|Acme|Northwind|Site refresh|licensed media|final report/i);
+    const csv = spawnSync(process.execPath,['dist/cli.js','agenda',...args,'--as-of',day,'--format','csv'],{encoding:'utf8'});
+    assert.equal(csv.status,0,csv.stderr);
+    get('#agenda-csv').click();
+    const file = downloads.at(-1);
+    assert.equal(file.name,'handoff-agenda.csv');
+    assert.equal(file.type,'text/csv;charset=utf-8');
+    assert.equal(await file.text,csv.stdout);
+    assert.doesNotMatch(csv.stdout,/Private|Acme|Northwind|Site refresh|licensed media|final report/i);
   }
   assert.match(preview.textContent,/2 overdue.*\n- Draft 2 .*\n- Draft 1 .*Open items/);
   copy.click();
@@ -2994,6 +3002,48 @@ test('offline meeting agenda matches the CLI and keeps the filename key out of b
   assert.equal(get('#agenda-names').textContent,'');
   assert.equal(preview.textContent,'');
   assert.equal(copy.disabled,true);
+});
+
+test('agenda CSV follows draft exclusions and undated filters without changing calendar history', async t => {
+  const editor = page(t);
+  const {enter,get,w} = editor;
+  const files = captureDownloads(w);
+  const csv = get('#agenda-csv');
+  assert.equal(csv.disabled,true);
+  enter('due','2028-02-29');
+  enter('owner','Private team',1);
+  get('#draft-save').click();
+  const saved = await files[0].text;
+  const loading = agendaPicker(editor)(saved,saved);
+  assert.equal(csv.disabled,true);
+  await loading;
+  get('#agenda-calendar').click();
+  get('#agenda-names input').click();
+  const owner = get('#agenda-owner');
+  owner.value = '1';
+  owner.dispatchEvent(new w.Event('change'));
+  assert.equal(get('#agenda-calendar').disabled,true);
+  const changes = get('#agenda-changes').textContent;
+  assert.match(changes,/Left view/);
+  csv.click();
+  const rows = (await files.at(-1).text).split('\r\n');
+  assert.deepEqual(rows.slice(1),[
+    `${get('#agenda-date').value},2,"DNS, hosting & billing ownership",,Needs date,3,No,No,`,'',
+  ]);
+  assert.equal(get('#agenda-changes').textContent,changes);
+  const focus = get('#agenda-focus');
+  focus.value = 'due';
+  focus.dispatchEvent(new w.Event('change'));
+  csv.click();
+  assert.equal(await files.at(-1).text,rows[0] + '\r\n');
+  get('#agenda-names input:checked').click();
+  assert.equal(csv.disabled,true);
+  get('#agenda-restore').click();
+  assert.equal(csv.disabled,false);
+  assert.equal(owner.value,'');
+  assert.equal(focus.value,'all');
+  get('#agenda-clear').click();
+  assert.equal(csv.disabled,true);
 });
 
 test('agenda calendars use only selected drafts and keep event IDs until the selection changes', async t => {
@@ -3304,6 +3354,7 @@ test('invalid agenda files never leave a partial or previous report available to
     assert.equal(get('#agenda-preview').textContent,'');
     assert.equal(get('#agenda-key').hidden,true);
     assert.equal(get('#copy-agenda').disabled,true);
+    assert.equal(get('#agenda-csv').disabled,true);
     assert.equal(get('#agenda-calendar').disabled,true);
   }
   assert.equal(readOversize,false);

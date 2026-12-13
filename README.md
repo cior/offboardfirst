@@ -156,7 +156,7 @@ When one project changes, open **Show filenames (private)** and choose **Refresh
 
 After a refresh, expand **Draft 2 refresh** (using the number of the draft you refreshed) above the undo button. The review covers the whole draft, even if you unchecked it or filtered to one owner. For example, if a teammate confirms one billing check and reopens another, you’ll see both changes even though the total stayed the same.
 
-The review lists closed and reopened sections. For sections that stayed open, it shows check changes, owner changes, deadline moves and whether open items were added or cleared. It skips edits to the wording of a note. Only the latest successful refresh has a review. It stays out of the copied agenda and calendar.
+The review lists closed and reopened sections. For sections that stayed open, it shows check changes, owner changes, deadline moves and whether open items were added or cleared. It skips edits to the wording of a note. Only the latest successful refresh has a review. It stays out of all agenda exports.
 
 Picked an older file by mistake? Under **Show filenames (private)**, choose **Undo refresh of Draft 2** to bring back that draft’s previous filename and open work. Your current filters, checkboxes and any drafts added since the refresh stay in place. If you downloaded a calendar, the comparison updates against that download. Undo leaves saved files and imported events alone.
 
@@ -184,15 +184,27 @@ Omit `--as-of` to use your local day. Add `--out agenda.txt` to save a new file.
 
 If you select two snapshots of one project, the same deadline can appear twice. Look for a warning such as “Drafts 1 and 3 may belong to the same project.” Expand **Show filenames (private)** and uncheck the older draft. Check it again to put it back. The other drafts keep their original numbers and calendar event IDs.
 
-The agenda, calendar and warning update together. For example, if only drafts 1 and 3 have work due Friday, unchecking draft 1 removes Friday from **Dates shared across drafts**. Uncheck every draft and both exports pause until you include one again. Replacing the list starts with all drafts included.
+The agenda, CSV, calendar and warning update together. For example, if only drafts 1 and 3 have work due Friday, unchecking draft 1 removes Friday from **Dates shared across drafts**. Uncheck every draft and all exports pause until you include one again. Replacing the list starts with all drafts included.
 
-In the CLI, leave out the older file’s `--draft` argument. The warning goes to standard error and stays out of copied agendas and calendar files.
+In the CLI, leave out the older file’s `--draft` argument. The warning goes to standard error and stays out of agenda exports.
 
 The check uses the same matching rules as **Add confirmations**. It requires a client and project name and compares the project type, client, project and agency. It checks included drafts before applying the agenda filter. Matching names can also belong to distinct projects, so the tool never drops a draft automatically.
 
+### Sort open sections in a spreadsheet
+
+Choose **Download agenda CSV** to save `handoff-agenda.csv`. For example, filter the **Needs owner** column to **Yes** and sort by **Unchecked** to find unassigned sections with the most checks left. A row with zero unchecked tasks still needs attention when **Open items** says **Yes**.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --as-of 2028-02-29 --format csv --out agenda.csv
+```
+
+The CSV keeps the agenda’s draft numbers, filters and deadline order. Each matching section gets one row. **Timing** is relative to the meeting date. Undated sections have a blank due date. **Overlap** contains a group number only in **Same owner and date across drafts**. The file omits names, filenames, notes and task wording.
+
+If no sections match, you get just the column headings. Downloading a CSV leaves the last calendar comparison unchanged. Omit `--out` to print CSV to the terminal.
+
 ### Focus the meeting on deadlines or missing assignments
 
-Under **Include in agenda and calendar**, choose which open sections to discuss. The copied agenda shows the filter and how many sections match. Draft numbers stay the same across views.
+Under **Include in agenda exports**, choose which open sections to discuss. The copied agenda shows the filter and how many sections match. Draft numbers stay the same across views.
 
 | Offline page | CLI flag | Sections shown |
 | --- | --- | --- |
@@ -233,7 +245,7 @@ node dist/cli.js calendar --draft site.json --draft app.json --focus shared --ou
 
 ### Plan one team’s handoffs across projects
 
-After choosing drafts, expand **Filter by owner (private)**. Pick an owner to see their open sections across projects, or **Unassigned** to find work that still needs an owner. Close the filter and filename list before sharing your screen. The agenda says **Selected owner** or **Unassigned** and shows how many open sections matched. Neither export includes the name.
+After choosing drafts, expand **Filter by owner (private)**. Pick an owner to see their open sections across projects, or **Unassigned** to find work that still needs an owner. Close the filter and filename list before sharing your screen. The agenda says **Selected owner** or **Unassigned** and shows how many open sections matched. All agenda exports omit the name.
 
 For example, use **Due by meeting date** with **Unassigned** to find deadlines that need someone to take them on today. Or download a calendar of one team’s deadlines for the week.
 
@@ -246,7 +258,7 @@ Names are case-sensitive and ignore spaces at either end. **Dates shared across 
 
 ### Plan one week of handoffs
 
-Set **Meeting date** to Monday, choose **Due from meeting date through…** and set **Through (inclusive)** to Friday. The agenda and calendar show only open sections due that workweek. Earlier overdue work and sections without dates stay out of both exports. Use the same date twice to plan a single day.
+Set **Meeting date** to Monday, choose **Due from meeting date through…** and set **Through (inclusive)** to Friday. The agenda and calendar show only open sections due that workweek. Earlier overdue work and sections without dates stay out of all three exports. Use the same date twice to plan a single day.
 
 ```sh
 node dist/cli.js agenda --draft site.json --draft app.json --focus range --as-of 2028-02-28 --through 2028-03-03
@@ -497,7 +509,7 @@ After downloading, refresh a draft or change a filter and open **Changes since l
 
 Choose **Restore last calendar filters** to compare the latest drafts using the same meeting date, date range, focus, owner and draft selection as the last download. For example, if you switched from Design to Billing and refreshed a draft, restoring the filters shows Design’s revised deadlines. Drafts added since the download stay loaded and unchecked. You can restore the filters even if you unchecked every draft. This leaves your draft revisions and imported calendar untouched.
 
-The comparison stays out of the copied agenda and calendar file. Each agenda calendar download request saves a new set of filters and starts a new comparison, even if you cancel the download. Clearing or replacing the draft list or reloading the page forgets both.
+The comparison stays out of all agenda exports. Each agenda calendar download request saves a new set of filters and starts a new comparison, even if you cancel the download. Clearing or replacing the draft list or reloading the page forgets both.
 
 To create the same kind of calendar from the command line, pass the drafts in the same order as your agenda.
 
@@ -531,7 +543,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | `audit` | Five day-one checks to print or paste into a ticket |
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
 | `work --draft FILE --out FILE` | Open tasks and follow-ups as plain text, Markdown or printable HTML, optionally filtered by owner and deadline |
-| `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
+| `agenda --draft FILE [--draft FILE ...] [--format text\|csv]` | Open sections across projects in deadline order, labeled by draft number |
 | `calendar --draft FILE [--draft FILE ...] --out FILE` | One calendar of due dates across saved drafts, labeled by draft number |
 | `compare --before FILE --after FILE` | Changes to checks and fields, or add `--calendar-changes` for events to remove, move or add |
 | `handout --draft FILE --out FILE` | Printable HTML checklist with project details and follow-ups |

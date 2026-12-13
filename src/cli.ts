@@ -11,7 +11,7 @@ const help = `offboardfirst — offline project handoffs
     [--owner NAME | --unassigned]
     [--undated | [--due-from YYYY-MM-DD] [--due-by YYYY-MM-DD]]
     [--omit-owners-and-notes] [--format text|markdown|html] --out FILE
-  offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
+  offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--format text|csv] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--calendar-changes] [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
@@ -24,6 +24,7 @@ const help = `offboardfirst — offline project handoffs
 
 Status summarizes a saved draft as of today or a chosen date.
 Agenda numbers drafts in input order and lists open sections by deadline.
+Use agenda --format csv for one row per matching section, including undated work.
 Calendar saves dated open sections as all-day events numbered by draft.
 Both commands warn on stderr when multiple files appear to describe one project.
 Both accept --owner NAME or --unassigned to narrow the results.
@@ -37,7 +38,7 @@ Use --focus shared for dates with open work due in at least two drafts.
 Use --focus overlaps for the same owner and due date in at least two drafts.
 Compare shows changes between two drafts of the same project type.
 Use --calendar-changes with matching project drafts to list events to remove, move or add manually.
-These reports omit names and notes. Omit --out to print a text report or preset bundle.
+These reports omit names and notes. Omit --out to print a text or CSV report or preset bundle.
 Work saves all open tasks and follow-ups as plain text by default.
 Use --since with an earlier draft of the same project for reopened checks and new or revised open items only.
 Add --include-reassigned to include all open work where the owner was added, changed or cleared.
@@ -54,7 +55,7 @@ const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
   work: ['draft', 'since', 'include-reassigned', 'owner', 'unassigned', 'due-from', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
-  agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
+  agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'format', 'out'],
   calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   compare: ['before', 'after', 'calendar-changes', 'out'],
   handout: ['draft', 'out'],
@@ -122,6 +123,8 @@ function main([command, ...args]: string[]) {
   if (command === 'audit') return output(kit.audit());
   if (multiple) {
     if (!drafts.length) throw new Error('--draft is required.');
+    const format = flags.get('format') ?? 'text';
+    if (format !== 'text' && format !== 'csv') throw new Error('Choose --format text or csv for agenda.');
     const focus = flags.get('focus');
     if (flags.has('through') && focus !== 'range') throw new Error('Use --through only with --focus range.');
     if (command === 'calendar') {
@@ -136,14 +139,14 @@ function main([command, ...args]: string[]) {
     const meetingDate = kit.reportDate(flags.get('as-of'));
     // Unknown names must match nothing, not fall back to all owners.
     const ownerId = owner === undefined ? undefined : owner === '' ? 0 : input.owners.get(owner) ?? -1;
-    const {text,events} = kit.agenda(input.groups, meetingDate, {focus, through:flags.get('through'), ownerId});
+    const {text,events,csv} = kit.agenda(input.groups, meetingDate, {focus, through:flags.get('through'), ownerId});
     const warning = kit.agendaWarning(input.matches());
     if (warning) console.warn(warning);
     if (command === 'calendar') {
       if (!events.length) throw new Error('No open sections with due dates in this view.');
       return output(kit.calendar(events, kit.calendarId()));
     }
-    return output(text + '\n');
+    return output(format === 'csv' ? csv() : text + '\n');
   }
   function requireMatchingProject(a: Draft, b: Draft) {
     if (!kit.sameProject(a,b)) {

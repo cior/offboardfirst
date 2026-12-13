@@ -742,7 +742,7 @@ export function buildUi() {
 <small>Choose one JSON draft per project. Use Add drafts to include files from another folder. Your current checklist stays unchanged.</small>
 <div class="actions">
 <label>Meeting date <input id="agenda-date" type="date" max="9999-12-31" autocomplete="off" required></label>
-<label>Include in agenda and calendar
+<label>Include in agenda exports
 <select id="agenda-focus" autocomplete="off">
 <option value="all">All open sections</option>
 <option value="due">Due by meeting date</option>
@@ -765,7 +765,7 @@ export function buildUi() {
 <p id="agenda-warning" role="status"></p>
 <details id="agenda-key" hidden>
 <summary>Show filenames (private)<span id="agenda-count"></span></summary>
-<small>Uncheck a draft to leave it out of the agenda and calendar. Draft numbers stay the same.</small>
+<small>Uncheck a draft to leave it out of all agenda exports. Draft numbers stay the same.</small>
 <small>Use Refresh to load a revised file in place. Both files need matching client and project names, agency and project type. Check the file version yourself.</small>
 <input hidden type="file" id="agenda-revision" accept=".json,application/json">
 <ul id="agenda-names"></ul>
@@ -780,7 +780,7 @@ export function buildUi() {
 <summary>Filter by owner (private)<span id="agenda-owner-status"></span></summary>
 <label>Owner across drafts
 <select id="agenda-owner" autocomplete="off"></select></label>
-<small>Only work in this selection counts toward shared dates. Close this list before sharing your screen. Names stay out of both exports.</small>
+<small>Only work in this selection counts toward shared dates. Close this list before sharing your screen. Names stay out of all exports.</small>
 </details>
 <pre id="agenda-preview" hidden></pre>
 <details id="agenda-comparison" hidden>
@@ -788,8 +788,9 @@ export function buildUi() {
 <small>Filters and unchecked drafts can hide events even when work is still open. Restore the last download’s filters to compare the same selection using the latest drafts. Review changes manually in your calendar. Each download request starts a new comparison, even if you cancel it.</small>
 <pre id="agenda-changes"></pre>
 </details>
-<small>Both exports omit filenames, names, notes and task wording. The calendar includes only dated sections shown above. Importing again may create duplicates.</small>
+<small>Agenda exports omit filenames, names, notes and task wording. The CSV has one row per section shown above. The calendar includes only dated sections. Importing it again may create duplicates.</small>
 <div class="actions"><button id="copy-agenda" disabled>Copy agenda</button>
+<button id="agenda-csv" disabled>Download agenda CSV</button>
 <button id="agenda-calendar" disabled>Download agenda calendar (.ics)</button>
 <button id="agenda-restore" hidden>Restore last calendar filters</button></div>
 <div role="status" id="agenda-status"></div>

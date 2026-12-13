@@ -23,6 +23,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const ownerStatus = byId('agenda-owner-status');
   const preview = byId('agenda-preview');
   const copy = byId('copy-agenda') as HTMLButtonElement;
+  const csv = byId('agenda-csv') as HTMLButtonElement;
   const calendar = byId('agenda-calendar') as HTMLButtonElement;
   const restore = byId('agenda-restore') as HTMLButtonElement;
   const comparison = byId('agenda-comparison') as HTMLDetailsElement;
@@ -32,18 +33,19 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   let input = kit.agendaInput();
   type Rows = typeof input.groups[number];
   let previous: {number: number; rows: Rows; filename: string} | undefined;
-  let events: ReturnType<typeof kit.agenda>['events'] = [];
+  type Agenda = ReturnType<typeof kit.agenda>;
+  let view: Agenda | undefined;
   let lastDownload: ReturnType<typeof snapshot> | undefined;
   let calendarId = '';
   let generation = 0;
 
-  function snapshot() {
+  function snapshot(events: Agenda['events']) {
     return {
       events, date:date.value, through:through.value, focus:focus.value, owner:owner.value,
       included:Array.from(names.querySelectorAll('input'), box => box.checked),
     };
   }
-  function compareCalendar(current?: typeof events) {
+  function compareCalendar(current?: Agenda['events']) {
     // A valid view with no dated work can still explain every previous event.
     const changes = lastDownload && current && kit.eventChanges(lastDownload.events, current, ['Left view','Moved','Entered view']);
     restore.hidden = !lastDownload;
@@ -70,12 +72,12 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
       !kit.validDate(date.value) ? 'Choose a valid meeting date.' :
       range && (!kit.validDate(through.value) || through.value < date.value)
         ? 'Choose an end date on or after the meeting date.' : '';
-    const view = problem ? undefined : kit.agenda(groups, date.value, {
+    view = problem ? undefined : kit.agenda(groups, date.value, {
       focus:focus.value, excluded, through:through.value, ownerId,
     });
-    events = view?.events ?? [];
+    const events = view?.events ?? [];
     preview.textContent = view?.text ?? '';
-    preview.hidden = copy.disabled = !view;
+    preview.hidden = copy.disabled = csv.disabled = !view;
     calendar.disabled = !events.length;
     compareCalendar(view?.events);
     status.textContent = problem || (events.length
@@ -90,7 +92,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     add.hidden = true;
     add.disabled = false;
     byId('agenda-count').textContent = '';
-    events = [];
+    view = undefined;
     lastDownload = undefined;
     comparison.open = false;
     compareCalendar();
@@ -104,7 +106,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     owner.replaceChildren();
     ownerStatus.textContent = '';
     warning.textContent = preview.textContent = status.textContent = '';
-    key.hidden = preview.hidden = copy.disabled = calendar.disabled = true;
+    key.hidden = preview.hidden = copy.disabled = csv.disabled = calendar.disabled = true;
   }
   function reset() {
     clear();
@@ -167,11 +169,17 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     render();
     status.textContent = `Draft ${number} restored. ${status.textContent}`;
   };
+  csv.onclick = () => {
+    if (!view) return;
+    download(view.csv(), 'text/csv', 'handoff-agenda.csv');
+    status.textContent = 'Agenda CSV download requested.';
+  };
   calendar.onclick = () => {
-    if (!events.length || !kit.validDate(date.value)) return;
+    if (!view?.events.length || !kit.validDate(date.value)) return;
+    const {events} = view;
     calendarId ||= kit.calendarId();
     download(kit.calendar(events, calendarId), 'text/calendar', 'handoff-agenda.ics');
-    lastDownload = snapshot();
+    lastDownload = snapshot(events);
     compareCalendar(events);
     status.textContent = 'Calendar download requested. Import the file in your calendar app.';
   };
@@ -195,7 +203,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     undo.disabled = restore.disabled = add.disabled = busy;
     for (const button of names.querySelectorAll('button')) button.disabled = busy;
     if (busy) {
-      copy.disabled = calendar.disabled = true;
+      view = undefined;
+      copy.disabled = csv.disabled = calendar.disabled = true;
       compareCalendar();
     }
   }

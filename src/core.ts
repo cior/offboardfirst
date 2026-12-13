@@ -357,7 +357,7 @@ export function createKit() {
   } = {}) {
     const {focus = 'all', excluded = new Set<number>(), through, ownerId} = options;
     const count = groups.length - excluded.size;
-    const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1})))
+    const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1, overlap:0})))
       .filter(row => !excluded.has(row.draft)).sort(byDeadline);
     // Limit the pool before finding shared dates so hidden owners cannot create matches.
     const pool = ownerId === undefined ? all : all.filter(row => row.ownerId === ownerId);
@@ -402,7 +402,7 @@ export function createKit() {
         const number = key && numbers.get(key);
         if (!number) return [];
         if (focus === 'shared') return [row];
-        return [{...row, text:`Overlap ${number} · ${row.text}`}];
+        return [{...row, overlap:number}];
       });
     } else if (focus !== 'all') {
       throw new Error('Choose all, due, range, gaps, items-only, last-section, shared or overlaps for --focus.');
@@ -419,14 +419,25 @@ export function createKit() {
         (focus === 'range' ? '' : ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`),
     ];
     if (!rows.length) lines.push(all.length ? 'No matching open sections' : 'No open work');
-    for (const {draft,date,text} of rows) {
+    for (const {draft,date,text,overlap} of rows) {
       const when = focus === 'range' ? `Due ${date}` : timing(date, today);
-      lines.push(`- Draft ${draft} · ${when} · ${text}`);
+      const group = overlap ? `Overlap ${overlap} · ` : '';
+      lines.push(`- Draft ${draft} · ${when} · ${group}${text}`);
+    }
+    function csv() {
+      const records = ['Meeting date,Draft,Section,Due date,Timing,Unchecked,Open items,Needs owner,Overlap'];
+      // Export only fixed labels, validated dates and counts. Owner IDs stay private.
+      for (const {draft,title,date,unchecked,hasItems,needsOwner,overlap} of rows) {
+        const status = !date ? 'Needs date' : date < today ? 'Overdue' : date === today ? 'Due today' : 'Upcoming';
+        records.push([today, draft, `"${title.replaceAll('"','""')}"`, date, status, unchecked.length,
+          hasItems ? 'Yes' : 'No', needsOwner ? 'Yes' : 'No', overlap || ''].join(','));
+      }
+      return records.join('\r\n') + '\r\n';
     }
     // Closing or reopening a section must not change another event's identity.
     const events = rows.filter(row => row.date).map(({draft,date,title,index}) =>
       ({index:`${draft}-${index}`, summary:`Draft ${draft}: ${title}`, due:date}));
-    return {text:lines.join('\n'), events};
+    return {text:lines.join('\n'), events, csv};
   }
 
   function deadlines(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {

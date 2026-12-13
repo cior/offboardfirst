@@ -182,7 +182,7 @@ test('status rejects unreadable and malformed drafts without printing input or c
     assert.equal(existsSync(out),false);
   }
 });
-test('overlaps distinguish teams on one date and omit unrelated work from both exports', t => {
+test('overlaps distinguish teams on one date and omit unrelated work from agenda exports', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   const first = draft('website'), second = draft('webapp'), third = draft('retainer');
@@ -222,6 +222,14 @@ test('overlaps distinguish teams on one date and omit unrelated work from both e
     '- Draft 2 · Due today · Overlap 1 · DNS, hosting & billing ownership · Open items',
     '',
   ].join('\n'));
+  const csv = run('agenda',...args,'--as-of',day,'--format','csv');
+  assert.equal(csv.status,0,csv.stderr);
+  assert.deepEqual(csv.stdout.trimEnd().split('\r\n').slice(1),[
+    '2028-02-29,1,"Repository & asset transfer",2028-02-29,Due today,3,No,No,1',
+    '2028-02-29,1,"DNS, hosting & billing ownership",2028-02-29,Due today,3,No,No,2',
+    '2028-02-29,2,"Repository & asset transfer",2028-02-29,Due today,3,No,No,2',
+    '2028-02-29,2,"DNS, hosting & billing ownership",2028-02-29,Due today,0,Yes,No,1',
+  ]);
   const out = join(dir,'matches.ics');
   const result = run('calendar',...args,'--out',out);
   assert.equal(result.status,0,result.stderr);
@@ -295,6 +303,35 @@ test('agenda merges open sections by date and keeps input order for ties without
   assert.equal(agenda(...args.slice(2,4),'--out',out).status,2);
   assert.equal(readFileSync(out,'utf8'),expected);
   assert.match(agenda(...args.slice(2,4)).stdout,/1 draft · 0 open sections .*\nNo open work\n$/);
+});
+
+test('agenda CSV keeps undated and note-only work, omits private fields and respects empty filters', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const path = join(dir,'private.json'), out = join(dir,'agenda.csv');
+  const saved = draft('website');
+  Object.assign(saved.sections[0],{owner:'Private team',action:'=Private note',due:'2028-02-29'});
+  saved.sections[0].items.forEach(item => item.checked = true);
+  saved.sections[2].due = '2028-03-01';
+  saved.sections[3].due = '2028-02-28';
+  writeFileSync(path,JSON.stringify(saved));
+  const args = ['--draft',path,'--as-of','2028-02-29'];
+  const csv = (...extra) => run('agenda',...args,'--format','csv',...extra);
+  const header = 'Meeting date,Draft,Section,Due date,Timing,Unchecked,Open items,Needs owner,Overlap\r\n';
+  const rows = [
+    '2028-02-29,1,"Post-launch support & warranty",2028-02-28,Overdue,3,No,Yes,',
+    '2028-02-29,1,"Repository & asset transfer",2028-02-29,Due today,0,Yes,No,',
+    '2028-02-29,1,"Agency access & credential rotation",2028-03-01,Upcoming,3,No,Yes,',
+    '2028-02-29,1,"DNS, hosting & billing ownership",,Needs date,3,No,Yes,',
+  ];
+  assert.equal(csv().stdout,header + rows.join('\r\n') + '\r\n');
+  assert.equal(csv('--owner','Private team').stdout,header + rows[1] + '\r\n');
+  assert.equal(csv('--focus','shared').stdout,header);
+  assert.equal(run('agenda',...args,'--format','html','--out',out).status,2);
+  assert.equal(existsSync(out),false);
+  assert.equal(csv('--focus','items-only','--out',out).status,0);
+  assert.equal(csv('--out',out).status,2);
+  assert.equal(readFileSync(out,'utf8'),header + rows[1] + '\r\n');
 });
 
 test('last-section counts the entire draft even when an owner or calendar hides other work', t => {
