@@ -82,23 +82,27 @@ export function createKit() {
       ]},
     ];
   }
-  function openSections(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
+  function openSections(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], since?: Draft) {
     const groups = [];
     for (const [i, group] of sections(key).entries()) {
-      const remaining = group.items.filter((_, j) => !checked.has(`${i}-${j}`));
+      // Compare individual checks and the note separately, even within one open section.
+      const earlier = since?.sections[i];
+      const remaining = group.items.filter((_, j) => !checked.has(`${i}-${j}`) &&
+        (!earlier || earlier.items[j]!.checked));
       const followUp = followUps[i];
-      const action = clean(followUp?.action);
+      const note = clean(followUp?.action);
+      const action = earlier && clean(earlier.action) === note ? '' : note;
       if (!remaining.length && !action) continue;
       groups.push({index:i, title:group.title, remaining, action, owner:clean(followUp?.owner), due:clean(followUp?.due)});
     }
     return groups;
   }
   function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], options: {
-    owner?: string; deadline?: 'undated' | {dueBy: string};
+    owner?: string; deadline?: 'undated' | {dueBy: string}; since?: Draft;
     format?: 'text' | 'markdown'; omitOwnersAndNotes?: boolean;
   } = {}) {
     const {owner: selectedOwner, deadline, format, omitOwnersAndNotes} = options;
-    const groups = openSections(key, checked, followUps);
+    const groups = openSections(key, checked, followUps, options.since);
     const visible = groups.filter(({index, due}) => {
       // An empty owner means unassigned. Only an omitted owner includes every team.
       if (selectedOwner !== undefined && (followUps[index]?.owner ?? '').trim() !== selectedOwner) return false;

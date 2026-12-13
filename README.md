@@ -303,6 +303,24 @@ If you rename or remove the last entry for the selected owner, choose a new filt
 
 For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
 
+### Copy only work that came up in a meeting
+
+Suppose the team reopened one file transfer check and added a request for a logo. You want both in a ticket without repeating the five tasks that were already open.
+
+1. Choose **Start tracking** before the meeting or [use an earlier draft](#catch-up-from-an-earlier-draft) afterward.
+2. Under **Review and copy open work**, check **Only new or reopened work since the recap began**.
+3. Review the list and choose **Copy open work** before stopping the recap.
+
+The list includes checks that went from confirmed to unchecked and the full current text of each new or revised **Open items** field. It skips unchanged notes, cleared notes and changes limited to owners or dates. Owner and deadline filters use the current values. Choose **Omit owners and notes from open work** to replace each included note with a reminder.
+
+If tracking stops or pauses, copying stays disabled until you start or resume a recap or uncheck the filter.
+
+For a Markdown ticket from two saved files, pass the latest draft to `--draft` and the earlier one to `--since`. Both files must [match the same project](#add-checks-and-follow-ups-from-a-teammates-draft). Check the file order yourself.
+
+```sh
+node dist/cli.js work --draft after.json --since before.json --format markdown --out follow-up.md
+```
+
 ### Send a team just the work due by Friday
 
 Under **Review and copy open work**, choose the team. Set **Filter by deadline** to **Due on or before…** and pick Friday. The list includes earlier deadlines and Friday itself. It leaves out later and undated work. Clearing the date pauses copying until you choose another date or filter.

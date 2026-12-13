@@ -1247,6 +1247,93 @@ test('the work cutoff includes earlier and same-day tasks and never widens an in
   assert.match(get('#work-empty').textContent,/Choose who to include/);
 });
 
+test('the recap filter never falls back to older work when tracking stops or edits are undone', t => {
+  const {get,enter,w} = page(t);
+  const work = get('#work'), copy = get('[data-copy=work]');
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  get('[value="0-0"]').click();
+  enter('action','Older note');
+  enter('action','Resolved note',1);
+  get('#work-since').click();
+  assert.equal(copy.disabled,true);
+  assert.match(get('#work-empty').textContent,/Start or resume/);
+  get('#meeting-start').click();
+  enter('owner','Design');
+  enter('due','2028-03-01');
+  enter('action','  Older note  ');
+  enter('action','',1);
+  assert.equal(work.textContent,'');
+  assert.equal(copy.disabled,true);
+  assert.match(get('#work-empty').textContent,/No reopened checks/);
+  get('[value="0-0"]').click();
+  const transfer = createKit().sections('website')[0];
+  const expected = [transfer.title,'- ' + transfer.items[0],'Owner: Design','Due: 2028-03-01'].join('\n');
+  assert.equal(work.textContent,expected);
+  copy.click();
+  assert.deepEqual(copied,[expected]);
+  get('[value="0-0"]').click();
+  assert.equal(work.textContent,'');
+  enter('action','Request new files',1);
+  assert.match(work.textContent,/DNS.*\n- Request new files$/);
+  get('#meeting-stop').click();
+  assert.equal(work.textContent,'');
+  assert.equal(copy.disabled,true);
+  get('#work-since').click();
+  assert.match(work.textContent,/Older note/);
+});
+
+test('work --since matches the earlier-draft preview with current team, deadline and privacy filters', async t => {
+  const editor = page(t);
+  const {get,fill,enter,filterWork,w} = editor;
+  const files = captureDownloads(w);
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const before = join(dir,'before.json'), after = join(dir,'after.json'), out = join(dir,'ticket.md');
+  fill();
+  get('[value="0-0"]').click();
+  enter('action','Old note');
+  for (const box of get('#group-1').parentElement.querySelectorAll('input[type=checkbox]')) box.click();
+  get('#draft-save').click();
+  const first = await files[0].text;
+  writeFileSync(before,first);
+  get('[value="0-0"]').click();
+  for (let i=0; i<4; i++) {
+    enter('owner',i === 2 ? 'Other team' : 'Design',i);
+    enter('due',i === 3 ? '2028-03-01' : '2028-02-29',i);
+    enter('action','New note ' + i,i);
+  }
+  get('#draft-save').click();
+  writeFileSync(after,await files[1].text);
+  await openDraft(editor,first);
+  get('#draft-track').click();
+  get('#work-since').click();
+  assert.match(get('#work').textContent,/New note 0/);
+  assert.doesNotMatch(get('#work').textContent,/Old note/);
+  get('#work-format').value = 'markdown';
+  get('#work-deadline').value = 'by';
+  get('#work-due-by').value = '2028-02-29';
+  filterWork('Owner · Design');
+  get('#work-omit').click();
+  const result = spawnSync(process.execPath,['dist/cli.js','work','--draft',after,'--since',before,
+    '--owner','Design','--due-by','2028-02-29','--format','markdown','--omit-owners-and-notes','--out',out],
+    {encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  const ticket = readFileSync(out,'utf8');
+  assert.equal(ticket,get('#work').textContent + '\n');
+  assert.equal(ticket.match(/^- \[ \]/gm).length,3);
+  assert.equal(ticket.match(/Review open items privately/g).length,2);
+  assert.match(ticket,/licensed media[\s\S]*DNS/);
+  assert.doesNotMatch(ticket,/Design|note|Agency access|Post-launch/);
+  enter('project','Different project');
+  assert.equal(get('#work').textContent,'');
+  assert.equal(get('[data-copy=work]').disabled,true);
+  enter('project','Site refresh');
+  assert.equal(get('#work').textContent + '\n',ticket);
+  get('#clear').click();
+  assert.equal(get('#work-since').checked,false);
+});
+
 test('CLI work matches offline previews for all, named and unassigned sections', async t => {
   const {get,enter,filterWork,w} = page(t);
   const files = captureDownloads(w);

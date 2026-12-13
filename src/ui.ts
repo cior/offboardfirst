@@ -22,6 +22,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const workDeadline = byId('work-deadline') as HTMLSelectElement;
   const workDueBy = byId('work-due-by') as HTMLInputElement;
   const workFormat = byId('work-format') as HTMLSelectElement;
+  const workSince = byId('work-since') as HTMLInputElement;
   const omitOwnersAndNotes = byId('work-omit') as HTMLInputElement;
   const namedOwners = byId('named-owners');
   const workEmpty = byId('work-empty');
@@ -246,6 +247,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       workDeadline.value = 'all';
       workDueBy.value = '';
       workFormat.value = 'text';
+      workSince.checked = false;
       overview.open = false;
       links.replaceChildren();
       panel.replaceChildren();
@@ -285,7 +287,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     dateStatus.textContent = '';
     const key = syncChecklist();
     if (moveChanged()) clearUndo();
-    renderDraft();
+    const meetingBaseline = renderDraft();
     const boxes = [...panel.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
     const checked = new Set(boxes.filter(box => box.checked).map(box => box.value));
     const followUps = [...panel.querySelectorAll('details')].map(details => {
@@ -313,8 +315,10 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const dueBy = workDeadline.value === 'by';
     byId('work-cutoff').hidden = !dueBy;
     const missingDate = dueBy && !kit.validDate(workDueBy.value);
-    const filtered = !allOwners || workDeadline.value !== 'all';
-    const openWork = workOwner.value && !missingDate ? kit.openWork(key, checked, followUps, {
+    const filtered = !allOwners || workDeadline.value !== 'all' || workSince.checked;
+    const missingRecap = workSince.checked && !meetingBaseline;
+    const openWork = workOwner.value && !missingDate && !missingRecap ? kit.openWork(key, checked, followUps, {
+      since: workSince.checked ? meetingBaseline : undefined,
       owner, format, omitOwnersAndNotes: omitOwnersAndNotes.checked,
       deadline: dueBy ? {dueBy: workDueBy.value} : workDeadline.value === 'undated' ? 'undated' : undefined,
     }) : '';
@@ -324,6 +328,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     workEmpty.hidden = Boolean(openWork);
     workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying.' :
       missingDate ? 'Choose a valid deadline before copying.' :
+      missingRecap ? 'Start or resume a meeting recap above, or clear the recap filter before copying.' :
+      workSince.checked ? 'No reopened checks or new or revised open items for this selection.' :
       filtered ? 'No open work for this selection.' : 'All checks are confirmed and no open items remain.';
     byId('work-summary').textContent = filtered ? 'Review and copy open work (filtered)' :
       openWork ? 'Review and copy open work' : 'No open work';
@@ -620,6 +626,8 @@ export function buildUi() {
 </select></label>
 <div id="work-cutoff" hidden><label>Due by (inclusive)
 <input id="work-due-by" type="date" max="9999-12-31" autocomplete="off"></label></div>
+<label class="omit"><input type="checkbox" id="work-since" autocomplete="off" aria-describedby="work-since-hint">Only new or reopened work since the recap began</label>
+<small id="work-since-hint">Start tracking above or use an earlier draft. Include reopened checks and new or revised open items. Owner or date changes alone don’t count.</small>
 <label>Copy format<select id="work-format" autocomplete="off">
 <option value="text">Plain text</option>
 <option value="markdown">Markdown task list</option>

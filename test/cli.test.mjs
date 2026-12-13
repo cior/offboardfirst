@@ -87,6 +87,13 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   reject(/Duplicate option/,'--omit-owners-and-notes','--out',out,'--omit-owners-and-notes');
   reject(/either --due-by or --undated/,'--undated','--due-by','2028-02-29','--out',out);
   reject(/Duplicate option/,'--undated','--out',out,'--undated');
+  reject(/No open work/,'--since',path,'--out',out);
+  const earlier = join(dir,'earlier.json');
+  reject(/Could not read --since draft/,'--since',earlier,'--out',out);
+  for (const other of [draft('retainer'), {...saved,details:{...saved.details,client:'Private other'}}]) {
+    writeFileSync(earlier,JSON.stringify(other));
+    reject(/matching drafts/,'--since',earlier,'--out',out);
+  }
   reject(/Missing value/,'--due-by','--out',out);
   for (const date of ['2027-02-29','2028-2-1','Private']) {
     reject(/--due-by YYYY-MM-DD/,'--due-by',date,'--out',out);

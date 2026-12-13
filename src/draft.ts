@@ -95,7 +95,8 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     stop.hidden = copy.hidden = report.hidden = true;
     report.textContent = feedback.textContent = '';
   }
-  function renderDraft() {
+  // Only expose the starting draft to the work filter while the recap is valid.
+  function renderDraft(): Draft | undefined {
     const current = validSnapshot();
     if (selectionChanged()) clearSelectionUndo();
     if (lastSelection) {
@@ -108,7 +109,10 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     showUnsaved(!current || savedText !== text);
     feedback.textContent = '';
     if (!baseline) return;
-    if (baseline.draft.preset !== field('preset').value) return stopMeeting();
+    if (baseline.draft.preset !== field('preset').value) {
+      stopMeeting();
+      return;
+    }
     if (!current || (baseline.fromFile && !kit.sameProject(current,baseline.draft))) {
       report.textContent = '';
       report.hidden = copy.disabled = true;
@@ -118,6 +122,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     }
     report.textContent = kit.changeReport(baseline.draft,current);
     report.hidden = copy.disabled = false;
+    return baseline.draft;
   }
   function beginTracking(draft: Draft, fromFile: boolean) {
     baseline = {draft,fromFile};
@@ -143,6 +148,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   };
   stop.onclick = () => {
     stopMeeting();
+    refresh();
     start.focus();
   };
   form.addEventListener('reset', stopMeeting);
