@@ -757,6 +757,7 @@ export function buildUi() {
 <small>Use Refresh to load a revised file in place. Both files need matching client and project names, agency and project type. Check the file version yourself.</small>
 <input hidden type="file" id="agenda-revision" accept=".json,application/json">
 <ul id="agenda-names"></ul>
+<button id="agenda-undo" hidden></button>
 </details>
 <details id="agenda-owners" hidden>
 <summary>Filter by owner (private)<span id="agenda-owner-status"></span></summary>

@@ -154,6 +154,10 @@ When one project changes, open **Show filenames (private)** and choose **Refresh
 
 **Refresh…** appears only for drafts with client and project names. The revised file must match those names, the agency and the project type. Check which version is newer yourself. A mismatch or unreadable file leaves the agenda unchanged.
 
+Picked an older file by mistake? Under **Show filenames (private)**, choose **Undo refresh of Draft 2** to bring back that draft’s previous filename and open work. Your current filters, checkboxes and any drafts added since the refresh stay in place. If you downloaded a calendar, the comparison updates against that download. Undo leaves saved files and imported events alone.
+
+You can undo only the last successful refresh. Replacing or clearing the list, resetting the page or closing it clears undo.
+
 **Replace drafts…** starts a fresh list. An invalid replacement clears the report. The page keeps project matching details in memory to flag possible duplicates across folders. **Clear agenda** removes the report and filenames, resets the meeting date to today and restores **All open sections**. **Reset all** also clears the agenda.
 
 For the same report in the terminal, give each file its own `--draft` flag.

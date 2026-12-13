@@ -9,6 +9,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const add = byId('agenda-add') as HTMLButtonElement;
   const more = byId('agenda-more') as HTMLInputElement;
   const revision = byId('agenda-revision') as HTMLInputElement;
+  const undo = byId('agenda-undo') as HTMLButtonElement;
   const date = byId('agenda-date') as HTMLInputElement;
   const through = byId('agenda-through') as HTMLInputElement;
   const focus = byId('agenda-focus') as HTMLSelectElement;
@@ -26,6 +27,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const status = byId('agenda-status');
   const warning = byId('agenda-warning');
   let input = kit.agendaInput();
+  let previous: {number: number; rows: typeof input.groups[number]; filename: string} | undefined;
   let events: ReturnType<typeof kit.agenda>['events'] = [];
   let lastDownload: ReturnType<typeof snapshot> | undefined;
   let calendarId = '';
@@ -78,6 +80,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   }
   function clear() {
     generation++;
+    forgetRefresh();
     input = kit.agendaInput();
     open.textContent = 'Choose drafts…';
     add.hidden = true;
@@ -110,6 +113,23 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   byId('agenda-clear').onclick = reset;
   open.onclick = () => picker.click();
   add.onclick = () => more.click();
+  function forgetRefresh() {
+    previous = undefined;
+    undo.hidden = true;
+    undo.disabled = false;
+    undo.textContent = '';
+  }
+  undo.onclick = () => {
+    if (!previous || add.disabled) return;
+    const {number, rows, filename} = previous;
+    // Refresh keeps the project key and owner IDs stable, even across later additions.
+    input.groups[number - 1] = rows;
+    names.children[number - 1]!.querySelector('bdi')!.textContent = filename;
+    forgetRefresh();
+    updateOwners();
+    render();
+    status.textContent = `Draft ${number} restored. ${status.textContent}`;
+  };
   calendar.onclick = () => {
     if (!events.length || !kit.validDate(date.value)) return;
     calendarId ||= kit.calendarId();
@@ -135,7 +155,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   picker.onchange = () => load(picker);
   more.onchange = () => load(more);
   function setReading(busy: boolean) {
-    restore.disabled = add.disabled = busy;
+    undo.disabled = restore.disabled = add.disabled = busy;
     for (const button of names.querySelectorAll('button')) button.disabled = busy;
     if (busy) {
       copy.disabled = calendar.disabled = true;
@@ -210,12 +230,18 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
         return failed(`Could not read Draft ${offset + i + 1}.${result} Choose matching Offboardfirst JSON files of 1 MiB or less each.`);
       }
     }
+    if (target !== undefined) {
+      const name = names.children[target - 1]!.querySelector('bdi')!;
+      previous = {number:target, rows:input.groups[target - 1]!, filename:name.textContent!};
+      name.textContent = files[0]!.name;
+      undo.textContent = `Undo refresh of Draft ${target}`;
+      undo.hidden = false;
+    }
     input = next;
     open.textContent = 'Replace drafts…';
     add.hidden = false;
     setReading(false);
     if (target === undefined) files.forEach((file,i) => appendFile(offset + i + 1, file.name, named[i]!));
-    else names.children[target - 1]!.querySelector('bdi')!.textContent = files[0]!.name;
     updateOwners();
     owners.hidden = key.hidden = false;
     render();
