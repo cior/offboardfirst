@@ -88,6 +88,12 @@ You can also select owners and open items, and combine replacements with confirm
 
 To edit by hand, choose **Go to current field**. Editing the checklist closes the review and discards the selection. **Replace current work** still loads the entire selected draft.
 
+### Undo a teammate’s updates
+
+Under **Save or open a draft**, expand **Undo last draft selection**. Review which checks would reopen, which fields would change and which dates would return. The preview leaves out names and notes. Choose **Restore previous entries** to undo the selection together. For example, you can take back Monday’s renewal date and keep a support contact you added afterward.
+
+Only the latest selection is available. Changing any entry in that selection clears the entire undo option to protect newer edits. Replacing the whole draft, switching project type, resetting or closing the page also clears it. Saving keeps undo available on the page. Save again after restoring to keep the changes in a new file.
+
 ### Export a saved draft to Markdown
 
 Use the terminal to recreate **Download Markdown** without reopening the page or retyping client details.

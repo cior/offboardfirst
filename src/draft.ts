@@ -97,6 +97,11 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   }
   function renderDraft() {
     const current = validSnapshot();
+    if (selectionChanged()) clearSelectionUndo();
+    if (lastSelection) {
+      const {groups} = kit.draftChanges(current ?? snapshot(),restoredDraft(lastSelection),'preview');
+      undoPreview.textContent = groups.map(({title,rows}) => [title,...rows].join('\n')).join('\n\n');
+    }
     const text = current && JSON.stringify(current,null,2);
     // First render after startup, reset or replacement uses the rebuilt form's field order.
     savedText ??= text;
@@ -377,12 +382,60 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     status.textContent = label ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
   }
   options.onchange = updateSelection;
+
+  // Remember only entries that the last selection actually changed. A rebuilt
+  // checklist detaches the old controls, even when the new values are identical.
+  const undo = byId('draft-undo') as HTMLDetailsElement;
+  const undoPreview = byId('draft-undo-preview');
+  type AppliedSelection = {
+    checks: {box: HTMLInputElement; i: number; j: number}[];
+    edits: {input: HTMLInputElement; index: number; name: FollowField; before: string; after: string}[];
+  };
+  let lastSelection: AppliedSelection | undefined;
+  function restoredDraft({checks,edits}: AppliedSelection) {
+    const restored = snapshot();
+    for (const {index,name,before} of edits) restored.sections[index]![name] = before;
+    for (const {i,j} of checks) restored.sections[i]!.items[j]!.checked = false;
+    return restored;
+  }
+  function clearSelectionUndo() {
+    lastSelection = undefined;
+    undoPreview.textContent = '';
+    undo.open = false;
+    undo.hidden = true;
+  }
+  function selectionChanged() {
+    return lastSelection && (
+      lastSelection.checks.some(({box}) => !panel.contains(box) || !box.checked) ||
+      lastSelection.edits.some(({input,after}) => !panel.contains(input) || input.value !== after || !input.validity.valid)
+    );
+  }
+  byId('draft-restore').onclick = () => {
+    if (!lastSelection) return;
+    if (selectionChanged()) {
+      clearReview('A selected entry changed. Nothing was restored.');
+    } else {
+      const {checks,edits} = lastSelection;
+      // Other edits may have used the space freed by a shorter replacement.
+      if (new Blob([JSON.stringify(restoredDraft(lastSelection),null,2)]).size > limit) {
+        status.textContent = 'Restoring would exceed 1 MiB. Shorten other entries and try again.';
+        return;
+      }
+      for (const {box} of checks) box.checked = false;
+      for (const {input,before} of edits) input.value = before;
+      clearReview('Previous entries restored. Check your draft before saving.');
+    }
+    clearSelectionUndo();
+    refresh();
+    byId('draft-open').focus();
+  };
   add.onclick = () => {
     const current = snapshot();
     if (!pending || !kit.sameProject(current,pending)) return;
     const {checks,edits,label,overwrite} = selection();
     if (!label || (overwrite && !conflicts.open)) return;
     // Check the complete selection before writing anything to the form.
+    const applied: AppliedSelection = {checks:[],edits:[]};
     for (const entry of edits) {
       const {index,name} = entry;
       const input = followUp(panel.children[index]!,name);
@@ -392,21 +445,31 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
         refresh();
         return;
       }
-      current.sections[index]![name] = pending.sections[index]![name];
+      const after = pending.sections[index]![name];
+      applied.edits.push({input,index,name,before:input.value,after});
+      current.sections[index]![name] = after;
     }
-    if (edits.length) {
-      current.sections.forEach(({items},i) => items.forEach((item,j) => {
-        if (checks.has(`${i}-${j}`)) item.checked = true;
-      }));
-      if (new Blob([JSON.stringify(current,null,2)]).size > limit) {
-        status.textContent = 'This selection would exceed 1 MiB. Choose fewer fields or shorten your entries.';
-        return;
-      }
+    current.sections.forEach(({items},i) => {
+      const inputs = boxes(panel.children[i]!);
+      items.forEach((item,j) => {
+        if (!checks.has(`${i}-${j}`) || item.checked) return;
+        item.checked = true;
+        applied.checks.push({box:inputs[j]!,i,j});
+      });
+    });
+    if (applied.checks.length !== checks.size) {
+      clearReview('A check changed. Open the draft again to review it.');
+      refresh();
+      return;
     }
-    for (const box of boxes(panel)) {
-      if (checks.has(box.value)) box.checked = true;
+    if (edits.length && new Blob([JSON.stringify(current,null,2)]).size > limit) {
+      status.textContent = 'This selection would exceed 1 MiB. Choose fewer fields or shorten your entries.';
+      return;
     }
-    for (const {index,name} of edits) followUp(panel.children[index]!,name).value = current.sections[index]![name];
+    lastSelection = applied;
+    for (const {box} of applied.checks) box.checked = true;
+    for (const {input,after} of applied.edits) input.value = after;
+    undo.open = undo.hidden = false;
     clearReview();
     refresh();
     status.textContent = `${overwrite ? 'Applied' : 'Added'} ${label}. Save a draft to keep your changes.`;

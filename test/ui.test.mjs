@@ -1809,6 +1809,152 @@ test('mixed replacements, blanks and checks apply together only if the reviewed 
   assert.deepEqual(JSON.parse(await files[1].text),other);
 });
 
+async function applyTeamSelection(t) {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','  Design  ');
+  enter('due','2028-02-29');
+  enter('action','   ');
+  get('#draft-save').click();
+  const original = JSON.parse(await files[0].text);
+  const incoming = structuredClone(original);
+  Object.assign(incoming.sections[0],{owner:'Accounts',due:'2028-03-04',action:'Private receipt'});
+  incoming.sections[1].items[0].checked = true;
+  get('#meeting-start').click();
+  await openDraft(p,JSON.stringify(incoming));
+  get('#draft-choices input').click();
+  get('#draft-fields input').click();
+  await toggleComparison(p);
+  get('#draft-pairs [value="0-owner"]').click();
+  get('#draft-pairs [value="0-due"]').click();
+  get('#draft-add').click();
+  assert.equal(get('#draft-undo').hidden,false);
+  return {...p,files,original,incoming};
+}
+
+test('undo previews a mixed selection privately and restores the exact saved entries and recap', async t => {
+  const p = await applyTeamSelection(t);
+  const {get,files,original} = p;
+  assertUnsaved(p,true);
+  get('#draft-undo summary').click();
+  const preview = get('#draft-undo-preview').textContent;
+  assert.match(preview,/Change owner/);
+  assert.match(preview,/Clear open items/);
+  assert.match(preview,/2028-03-04 → 2028-02-29/);
+  assert.ok(preview.includes(original.sections[1].items[0].text));
+  assert.doesNotMatch(preview,/Accounts|Design|Private receipt|Acme Bakery/);
+  get('#draft-restore').click();
+  assertUnsaved(p,false);
+  assert.equal(get('#draft-undo').hidden,true);
+  assert.equal(get('#draft-undo-preview').textContent,'');
+  assert.match(get('#meeting-report').textContent,/No changes/);
+  assert.match(get('#dates').textContent,/2028-02-29/);
+  get('#draft-save').click();
+  assert.deepEqual(JSON.parse(await files[1].text),original);
+});
+
+test('undo after saving keeps unrelated edits and updates the section preview', async t => {
+  const p = await applyTeamSelection(t);
+  const {get,enter,files,original,w} = p;
+  get('#draft-save').click();
+  assert.doesNotMatch(get('#draft-undo-preview').textContent,/Would close/);
+  for (const box of w.document.querySelectorAll('#groups section:first-child input[type=checkbox]')) box.click();
+  assert.match(get('#draft-undo-preview').textContent,/Would close/);
+  enter('contact','Other desk');
+  enter('due','2029-01-01',2);
+  get('#draft-restore').click();
+  assertUnsaved(p,true);
+  assert.doesNotMatch(get('#dates').textContent,/2028-/);
+  assert.match(get('#dates').textContent,/2029-01-01/);
+  original.details.contact = 'Other desk';
+  original.sections[2].due = '2029-01-01';
+  for (const item of original.sections[0].items) item.checked = true;
+  get('#draft-save').click();
+  assert.deepEqual(JSON.parse(await files[2].text),original);
+});
+
+test('undo rejects the whole selection after a silent field edit or an explicit check change', async t => {
+  const first = await applyTeamSelection(t);
+  first.get('[name=owner]').value = 'New owner';
+  first.get('#draft-restore').click();
+  assert.match(first.get('#draft-status').textContent,/Nothing was restored/);
+  assert.equal(first.get('[name=owner]').value,'New owner');
+  assert.equal(first.get('[name=due]').value,'2028-03-04');
+  assert.equal(first.get('#progress').value,1);
+  const second = await applyTeamSelection(t);
+  second.get('#groups :checked').click();
+  assert.equal(second.get('#draft-undo').hidden,true);
+  second.get('#draft-restore').click();
+  assert.equal(second.get('[name=action]').value,'Private receipt');
+});
+
+test('a check confirmed during review cannot be claimed by a selection or undone with it', async t => {
+  const p = await applyTeamSelection(t);
+  const {get,incoming} = p;
+  incoming.sections[2].items[0].checked = true;
+  incoming.sections[2].owner = 'Other team';
+  await openDraft(p,JSON.stringify(incoming));
+  get('#draft-choices input').click();
+  get('#draft-fields input').click();
+  const box = get('#groups [value="2-0"]');
+  box.checked = true;
+  get('#draft-add').click();
+  assert.match(get('#draft-status').textContent,/check changed/);
+  assert.equal(get('#groups section:nth-child(3) [name=owner]').value,'');
+  get('#draft-restore').click();
+  assert.equal(box.checked,true);
+  assert.equal(get('#progress').value,1);
+});
+
+test('a newer selection replaces undo and a full draft replacement clears it even for identical entries', async t => {
+  const p = await applyTeamSelection(t);
+  const {get,incoming} = p;
+  incoming.sections[2].items[0].checked = true;
+  async function addCheck() {
+    await openDraft(p,JSON.stringify(incoming));
+    get('#draft-choices input').click();
+    get('#draft-add').click();
+    assert.equal(get('#progress').value,2);
+  }
+  await addCheck();
+  get('#draft-restore').click();
+  assert.equal(get('#progress').value,1);
+  assert.equal(get('[name=owner]').value,'Accounts');
+  assert.equal(get('#draft-undo').hidden,true);
+  await addCheck();
+  await openDraft(p,JSON.stringify(incoming));
+  get('#draft-replace').click();
+  assert.equal(get('#draft-undo').hidden,true);
+  assert.equal(get('#draft-undo-preview').textContent,'');
+});
+
+test('undo refuses to exceed the draft limit and can retry after an unrelated edit', async t => {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('action','é'.repeat(260000));
+  get('#draft-save').click();
+  const other = JSON.parse(await files[0].text);
+  other.sections[0].action = 'Short';
+  other.sections[0].items[0].checked = true;
+  await openDraft(p,JSON.stringify(other));
+  get('#draft-choices input').click();
+  await toggleComparison(p);
+  get('#draft-pairs input').click();
+  get('#draft-add').click();
+  enter('contact','x'.repeat(550000));
+  get('#draft-restore').click();
+  assert.match(get('#draft-status').textContent,/exceed 1 MiB/);
+  assert.equal(get('[name=action]').value,'Short');
+  assert.equal(get('#progress').value,1);
+  enter('contact','');
+  get('#draft-restore').click();
+  assertUnsaved(p,false);
+});
+
 test('private differences never become additions or carry over to a different or invalid draft', async t => {
   const p = page(t);
   const {get,enter,fill,w} = p;

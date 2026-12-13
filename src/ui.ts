@@ -523,6 +523,12 @@ export function buildUi() {
 <input hidden type="file" id="draft-file" accept=".json,application/json">
 </div>
 <div id="draft-status" role="status"></div>
+<details id="draft-undo" hidden>
+<summary>Undo last draft selection</summary>
+<small>Restore these entries together. Editing any of them clears this option. Other changes stay in place.</small>
+<pre id="draft-undo-preview"></pre>
+<button id="draft-restore">Restore previous entries</button>
+</details>
 <div id="draft-review" hidden>
 <p id="draft-summary"></p>
 <div id="draft-recap" hidden>
