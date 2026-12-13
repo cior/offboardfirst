@@ -162,6 +162,12 @@ export function createKit() {
       : {add:'Added', clear:'Cleared', change:'Changed', confirm:'Confirmed', reopen:'Reopened'};
     const groups: {title:string; rows:string[]}[] = [];
     let confirmed = 0, reopened = 0, cleared = 0;
+    let closedSections = 0, reopenedSections = 0;
+    // Use the same definition as the open work list, including note-only sections.
+    function openIndices(draft: Draft) {
+      return new Set(openSections(draft.preset,checkedItems(draft),draft.sections).map(group => group.index));
+    }
+    const wasOpen = openIndices(before), nowOpen = openIndices(after);
 
     // Describe edits without repeating names, contact details or open item text.
     function describe(rows: string[], label: string, from: string, to: string) {
@@ -197,16 +203,28 @@ export function createKit() {
         if (!next.due) cleared++;
         rows.push(`Due date · ${prev.due || 'None'} → ${next.due || 'None'}`);
       }
+      if (sameType && wasOpen.has(i) !== nowOpen.has(i)) {
+        if (nowOpen.has(i)) {
+          reopenedSections++;
+          title += mode === 'preview' ? ' · Would reopen' : ' · Reopened';
+        } else {
+          closedSections++;
+          title += mode === 'preview' ? ' · Would close' : ' · Closed';
+        }
+      }
       if (rows.length) groups.push({title,rows});
     });
-    return {groups,confirmed,reopened,cleared};
+    return {groups,confirmed,reopened,cleared,closedSections,reopenedSections};
   }
 
   function changeReport(before: Draft, after: Draft) {
-    const {groups,confirmed,reopened} = draftChanges(before, after, 'report');
+    const {groups,confirmed,reopened,closedSections,reopenedSections} = draftChanges(before, after, 'report');
     const lines = ['Handoff changes'];
     if (!groups.length) lines.push('No changes');
-    else lines.push(`${confirmed} newly confirmed · ${reopened} reopened`);
+    else lines.push(`Checks · ${confirmed} newly confirmed · ${reopened} reopened`);
+    if (closedSections || reopenedSections) {
+      lines.push(`Sections · ${closedSections} closed · ${reopenedSections} reopened`);
+    }
     for (const {title,rows} of groups) lines.push('',title,...rows.map(row => '- ' + row));
     return lines.join('\n');
   }

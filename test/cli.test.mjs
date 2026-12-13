@@ -407,6 +407,41 @@ test('calendar requires a new output and a complete, valid selection with dated 
   reject(/No open sections with due dates/,...input,'--focus','due','--as-of','2028-02-28',...output);
 });
 
+test('compare distinguishes section changes from check counts and private follow-ups', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const before = join(dir,'before.json'), after = join(dir,'after.json');
+  const draftA = draft('retainer');
+  for (const section of draftA.sections) section.items.forEach(item => item.checked = true);
+  const [transfer,billing,access,support] = draftA.sections;
+  transfer.action = 'Private delivery';
+  access.items[0].checked = false;
+  support.items[0].checked = false;
+  support.action = 'Private request';
+  const draftB = structuredClone(draftA);
+  draftB.sections[0].action = '   ';
+  draftB.sections[1].action = 'Private renewal';
+  draftB.sections[2].items[0].checked = true;
+  draftB.sections[3].items[0].checked = true;
+  writeFileSync(before,JSON.stringify(draftA));
+  writeFileSync(after,JSON.stringify(draftB));
+  const compare = (a,b) => run('compare','--before',a,'--after',b);
+  const result = compare(before,after);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,[
+    'Handoff changes',
+    'Checks · 2 newly confirmed · 0 reopened',
+    'Sections · 2 closed · 1 reopened',
+    '',transfer.title + ' · Closed','- Cleared open items',
+    '',billing.title + ' · Reopened','- Added open items',
+    '',access.title + ' · Closed','- Confirmed · ' + access.items[0].text,
+    '',support.title,'- Confirmed · ' + support.items[0].text,'',
+  ].join('\n'));
+  const reverse = compare(after,before);
+  assert.match(reverse.stdout,/Checks · 0 newly confirmed · 2 reopened\nSections · 1 closed · 2 reopened/);
+  assert.doesNotMatch(reverse.stdout,/Private/);
+});
+
 test('compare rejects missing, incompatible and altered drafts before writing a report', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));

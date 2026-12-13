@@ -51,7 +51,7 @@ Look for **Unsaved changes** beside the draft controls after editing the project
 
 While the label is visible, the page asks your browser to warn you before you close, reload or navigate away. Browsers can skip the warning. **Save draft** clears the label when the download starts, even if you cancel it. Check that the file arrived before leaving. The meeting recap and agenda are separate from the draft and don't trigger this warning.
 
-Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. Under **Full replacement**, the preview flags checks that would reopen and fields that would be cleared. Expand **Review all changes** to see which tasks would change, even if the confirmed count stays the same. The list shows old and new due dates and identifies changed fields without repeating names or notes.
+Choose **Open draft…** and select the JSON file. Check the client, project, type and confirmed count. Under **Full replacement**, the preview flags checks and sections that would reopen and fields that would be cleared. Expand **Review all changes** to see which sections would close or reopen, even if the confirmed count stays the same. The list shows individual tasks, old and new due dates and changed fields without repeating names or notes.
 
 The comparison covers all sections, even when filtered. If the project type changes, the preview compares details and follow-ups only, because the tasks can differ. Choose **Replace current work** to load the whole checklist or **Cancel** to keep working. Reopening a draft resets the owner filter to **All sections**. Editing the page while reviewing a draft cancels the replacement.
 
@@ -222,6 +222,8 @@ Open **Track changes during a meeting** below the checklist and choose **Start t
 
 Choose **Copy changes** to share the recap. It covers every owner, even when you filter open work. It includes standard task wording and old and new dates. For names, notes and other free text, it shows only which fields were added, changed or cleared.
 
+The recap counts checks and sections separately. A section closes when all its checks are confirmed and **Open items** is blank. If someone adds a missing file to **Open items** after all 12 checks are confirmed, the recap marks that section **Reopened** without revealing the filename. The **Sections** line appears only when a section closes or reopens.
+
 **Stop and clear recap** keeps your edits and discards the starting copy. Changing project type, replacing your work with a draft, resetting or closing the page also clears the recap. To compare across sessions, save a draft at each end of the meeting.
 
 ### Catch up from an earlier draft
@@ -248,12 +250,13 @@ Even if the total stays at 11 of 12, you can see which check reopened and which 
 
 ```text
 Handoff changes
-1 newly confirmed · 1 reopened
+Checks · 1 newly confirmed · 1 reopened
+Sections · 1 closed · 1 reopened
 
-Repository & asset transfer
+Repository & asset transfer · Reopened
 - Reopened · Hand over the CMS, theme source, licensed media and a current site export.
 
-DNS, hosting & billing ownership
+DNS, hosting & billing ownership · Closed
 - Confirmed · Confirm renewal dates, payment ownership and where invoices and service alerts go.
 - Changed owner
 - Due date · 2028-02-29 → 2028-03-01

@@ -191,7 +191,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     current.sections.forEach((section,i) => {
       if (!followUp(panel.children[i]!,'due').validity.valid) section.due = 'Invalid date';
     });
-    const {groups,confirmed,reopened,cleared} = kit.draftChanges(current,draft,'preview');
+    const {groups,confirmed,reopened,cleared,reopenedSections} = kit.draftChanges(current,draft,'preview');
     offerAlternatives(current,draft,confirmed);
     const warnings = [];
     if (current.preset !== draft.preset) {
@@ -210,6 +210,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       list.append(heading,items);
     }
     if (reopened) warnings.push(`${reopened} check${reopened === 1 ? '' : 's'} would reopen.`);
+    if (reopenedSections) warnings.push(`${reopenedSections} section${reopenedSections === 1 ? '' : 's'} would reopen.`);
     if (cleared) warnings.push(`${cleared} field${cleared === 1 ? '' : 's'} would be cleared.`);
     changes.hidden = !list.childElementCount;
     impact.textContent = warnings.join(' ') || (changes.hidden ? 'This draft matches your current work.' : '');

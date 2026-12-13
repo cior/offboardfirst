@@ -1309,7 +1309,7 @@ test('meeting recap matches CLI compare for swapped checks and private fields ac
   const groups = createKit().sections('website');
   const expected = [
     'Handoff changes',
-    '1 newly confirmed · 1 reopened',
+    'Checks · 1 newly confirmed · 1 reopened',
     '', 'Project details',
     '- Added support contact',
     '', groups[0].title,
@@ -1657,6 +1657,37 @@ test('review fills only selected blanks alongside checks and updates the calenda
   local.sections[1].action = 'Send <b>receipt</b>';
   local.sections[1].items[0].checked = true;
   assert.deepEqual(JSON.parse(await files[1].text),local);
+});
+
+test('recap and replacement preview show opposite section changes with all checks confirmed', async t => {
+  const p = page(t);
+  const {get,w,fill,enter} = p;
+  const files = captureDownloads(w);
+  fill();
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  enter('owner','Private team');
+  enter('due','2028-03-01');
+  enter('action','Private file');
+  get('#draft-save').click();
+  const earlier = await files[0].text;
+  enter('action','');
+  await openDraft(p,earlier);
+  assert.equal(get('#draft-impact').textContent,'1 section would reopen.');
+  assert.equal(get('#draft-list p').textContent,'Repository & asset transfer · Would reopen');
+  get('#draft-track').click();
+  const report = get('#meeting-report');
+  assert.equal(report.textContent,[
+    'Handoff changes','Checks · 0 newly confirmed · 0 reopened','Sections · 1 closed · 0 reopened',
+    '','Repository & asset transfer · Closed','- Cleared open items',
+  ].join('\n'));
+  enter('action','Private file');
+  assert.equal(report.textContent,'Handoff changes\nNo changes');
+  enter('action','Private renewal',1);
+  assert.match(report.textContent,/Sections · 0 closed · 1 reopened\n\nDNS, hosting & billing ownership · Reopened/);
+  assert.doesNotMatch(report.textContent,/Private/);
+  await openDraft(p,earlier);
+  assert.equal(get('#draft-list p').textContent,'DNS, hosting & billing ownership · Would close');
+  assert.equal(get('#progress').value,12);
 });
 
 test('follow-ups alone can reopen completed work and are discarded on cancellation or edits', async t => {
