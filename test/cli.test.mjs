@@ -88,6 +88,8 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   reject(/either --due-by or --undated/,'--undated','--due-by','2028-02-29','--out',out);
   reject(/Duplicate option/,'--undated','--out',out,'--undated');
   reject(/No open work/,'--since',path,'--out',out);
+  reject(/--include-reassigned requires --since/,'--include-reassigned','--out',out);
+  reject(/Duplicate option/,'--include-reassigned','--include-reassigned','--out',out);
   const earlier = join(dir,'earlier.json');
   reject(/Could not read --since draft/,'--since',earlier,'--out',out);
   for (const other of [draft('retainer'), {...saved,details:{...saved.details,client:'Private other'}}]) {

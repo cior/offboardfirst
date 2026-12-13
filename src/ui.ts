@@ -23,6 +23,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const workDueBy = byId('work-due-by') as HTMLInputElement;
   const workFormat = byId('work-format') as HTMLSelectElement;
   const workSince = byId('work-since') as HTMLInputElement;
+  const workReassigned = byId('work-reassigned') as HTMLInputElement;
   const omitOwnersAndNotes = byId('work-omit') as HTMLInputElement;
   const namedOwners = byId('named-owners');
   const workEmpty = byId('work-empty');
@@ -327,8 +328,11 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const missingDate = dueBy && !kit.validDate(workDueBy.value);
     const filtered = !allOwners || workDeadline.value !== 'all' || workSince.checked;
     const missingRecap = workSince.checked && !meetingBaseline;
+    byId('work-reassigned-option').hidden = !workSince.checked;
+    if (!workSince.checked) workReassigned.checked = false;
     const openWork = workOwner.value && !missingDate && !missingRecap ? kit.openWork(key, checked, followUps, {
       since: workSince.checked ? meetingBaseline : undefined,
+      includeReassigned: workReassigned.checked,
       owner, format, omitOwnersAndNotes: omitOwnersAndNotes.checked,
       deadline: dueBy ? {dueBy: workDueBy.value} : workDeadline.value === 'undated' ? 'undated' : undefined,
     }) : '';
@@ -339,6 +343,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying.' :
       missingDate ? 'Choose a valid deadline before copying.' :
       missingRecap ? 'Start or resume a meeting recap above, or clear the recap filter before copying.' :
+      workReassigned.checked ? 'No new, revised, reopened or reassigned work for this selection.' :
       workSince.checked ? 'No reopened checks or new or revised open items for this selection.' :
       filtered ? 'No open work for this selection.' : 'All checks are confirmed and no open items remain.';
     byId('work-summary').textContent = filtered ? 'Review and copy open work (filtered)' :
@@ -636,8 +641,12 @@ export function buildUi() {
 </select></label>
 <div id="work-cutoff" hidden><label>Due by (inclusive)
 <input id="work-due-by" type="date" max="9999-12-31" autocomplete="off"></label></div>
-<label class="omit"><input type="checkbox" id="work-since" autocomplete="off" aria-describedby="work-since-hint">Only new or reopened work since the recap began</label>
-<small id="work-since-hint">Start tracking above or use an earlier draft. Include reopened checks and new or revised open items. Owner or date changes alone don’t count.</small>
+<label class="omit"><input type="checkbox" id="work-since" autocomplete="off" aria-describedby="work-since-hint">Limit open work to changes since the recap began</label>
+<small id="work-since-hint">Start tracking above or use an earlier draft. Includes reopened checks and new or revised open items. Date changes alone don’t count.</small>
+<div id="work-reassigned-option" hidden>
+<label class="omit"><input type="checkbox" id="work-reassigned" autocomplete="off" aria-describedby="work-reassigned-hint">Also include all open work where the owner changed</label>
+<small id="work-reassigned-hint">Adding, switching or clearing an owner includes unchanged tasks and notes in that section. Review notes before sharing.</small>
+</div>
 <label>Copy format<select id="work-format" autocomplete="off">
 <option value="text">Plain text</option>
 <option value="markdown">Markdown task list</option>

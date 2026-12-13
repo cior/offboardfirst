@@ -1356,6 +1356,56 @@ test('the recap filter never falls back to older work when tracking stops or edi
   assert.match(work.textContent,/Older note/);
 });
 
+test('reassigned sections include outstanding work once and follow the current owner', t => {
+  const {get,enter,filterWork} = page(t);
+  const work = get('#work'), toggle = get('#work-reassigned');
+  const transfer = createKit().sections('website')[0];
+  enter('owner','Production');
+  enter('action','Send logo');
+  enter('owner','Design',1);
+  enter('owner','Design',2);
+  enter('action','Confirm support dates',3);
+  for (const box of get('#group-3').parentElement.querySelectorAll('input[type=checkbox]')) box.click();
+  get('[value="0-0"]').click();
+  get('[value="0-1"]').click();
+  get('#meeting-start').click();
+  enter('owner','Design');
+  enter('owner','  Design  ',1);
+  enter('due','2028-02-29',1);
+  enter('owner','',2);
+  get('[value="0-0"]').click();
+  filterWork('Owner · Design');
+  assert.equal(get('#work-reassigned-option').hidden,true);
+  get('#work-since').click();
+  assert.equal(get('#work-reassigned-option').hidden,false);
+  assert.equal(toggle.checked,false);
+  assert.equal(work.textContent,[transfer.title,'- ' + transfer.items[0],'Owner: Design'].join('\n'));
+  toggle.click();
+  assert.equal(work.textContent,[transfer.title,'- ' + transfer.items[0],'- ' + transfer.items[2],
+    '- Send logo','Owner: Design'].join('\n'));
+  filterWork('Unassigned sections');
+  assert.match(work.textContent,/^Agency access/);
+  assert.doesNotMatch(work.textContent,/Design|Post-launch|Send logo/);
+  enter('owner','Design',2);
+  assert.equal(get('[data-copy=work]').disabled,true);
+  assert.match(get('#work-empty').textContent,/reassigned/);
+  enter('owner','design',2);
+  filterWork('Owner · design');
+  assert.match(work.textContent,/^Agency access/);
+  enter('owner','Support',3);
+  filterWork('Owner · Support');
+  assert.equal(work.textContent,'Post-launch support & warranty\n- Confirm support dates\nOwner: Support');
+  enter('action','',3);
+  assert.equal(work.textContent,'');
+  enter('action','Confirm support dates',3);
+  get('#meeting-stop').click();
+  assert.equal(work.textContent,'');
+  assert.equal(get('[data-copy=work]').disabled,true);
+  get('#work-since').click();
+  assert.equal(toggle.checked,false);
+  assert.equal(get('#work-reassigned-option').hidden,true);
+});
+
 test('work --since matches the earlier-draft preview with current team, deadline and privacy filters', async t => {
   const editor = page(t);
   const {get,fill,enter,filterWork,w} = editor;
@@ -1388,23 +1438,32 @@ test('work --since matches the earlier-draft preview with current team, deadline
   get('#work-due-by').value = '2028-02-29';
   filterWork('Owner · Design');
   get('#work-omit').click();
-  const result = spawnSync(process.execPath,['dist/cli.js','work','--draft',after,'--since',before,
-    '--owner','Design','--due-by','2028-02-29','--format','markdown','--omit-owners-and-notes','--out',out],
-    {encoding:'utf8'});
-  assert.equal(result.status,0,result.stderr);
-  const ticket = readFileSync(out,'utf8');
-  assert.equal(ticket,get('#work').textContent + '\n');
+  function exportTicket(path,...options) {
+    const result = spawnSync(process.execPath,['dist/cli.js','work','--draft',after,'--since',before,
+      '--owner','Design','--due-by','2028-02-29','--format','markdown','--omit-owners-and-notes',
+      ...options,'--out',path],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+    const text = readFileSync(path,'utf8');
+    assert.equal(text,get('#work').textContent + '\n');
+    assert.doesNotMatch(text,/Design|note|Agency access|Post-launch/);
+    return text;
+  }
+  const ticket = exportTicket(out);
   assert.equal(ticket.match(/^- \[ \]/gm).length,3);
   assert.equal(ticket.match(/Review open items privately/g).length,2);
   assert.match(ticket,/licensed media[\s\S]*DNS/);
-  assert.doesNotMatch(ticket,/Design|note|Agency access|Post-launch/);
+  get('#work-reassigned').click();
+  const expandedTicket = exportTicket(join(dir,'expanded.md'),'--include-reassigned');
+  assert.equal(expandedTicket.match(/^- \[ \]/gm).length,5);
+  assert.equal(expandedTicket.match(/Review open items privately/g).length,2);
   enter('project','Different project');
   assert.equal(get('#work').textContent,'');
   assert.equal(get('[data-copy=work]').disabled,true);
   enter('project','Site refresh');
-  assert.equal(get('#work').textContent + '\n',ticket);
+  assert.equal(get('#work').textContent + '\n',expandedTicket);
   get('#clear').click();
   assert.equal(get('#work-since').checked,false);
+  assert.equal(get('#work-reassigned').checked,false);
 });
 
 test('CLI work matches offline previews for all, named and unassigned sections', async t => {

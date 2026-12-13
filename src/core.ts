@@ -82,14 +82,17 @@ export function createKit() {
       ]},
     ];
   }
-  function openSections(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], since?: Draft) {
+  function openSections(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
+                        since?: Draft, includeReassigned = false) {
     const groups = [];
     for (const [i, group] of sections(key).entries()) {
-      // Compare individual checks and the note separately, even within one open section.
-      const earlier = since?.sections[i];
+      const followUp = followUps[i];
+      const previous = since?.sections[i];
+      // A new owner needs the full outstanding list, including unchanged notes.
+      const reassigned = previous && previous.owner.trim() !== (followUp?.owner ?? '').trim();
+      const earlier = includeReassigned && reassigned ? undefined : previous;
       const remaining = group.items.filter((_, j) => !checked.has(`${i}-${j}`) &&
         (!earlier || earlier.items[j]!.checked));
-      const followUp = followUps[i];
       const note = clean(followUp?.action);
       const action = earlier && clean(earlier.action) === note ? '' : note;
       if (!remaining.length && !action) continue;
@@ -98,11 +101,11 @@ export function createKit() {
     return groups;
   }
   function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], options: {
-    owner?: string; deadline?: 'undated' | {dueBy: string}; since?: Draft;
+    owner?: string; deadline?: 'undated' | {dueBy: string}; since?: Draft; includeReassigned?: boolean;
     format?: 'text' | 'markdown'; omitOwnersAndNotes?: boolean;
   } = {}) {
     const {owner: selectedOwner, deadline, format, omitOwnersAndNotes} = options;
-    const groups = openSections(key, checked, followUps, options.since);
+    const groups = openSections(key, checked, followUps, options.since, options.includeReassigned);
     const visible = groups.filter(({index, due}) => {
       // An empty owner means unassigned. Only an omitted owner includes every team.
       if (selectedOwner !== undefined && (followUps[index]?.owner ?? '').trim() !== selectedOwner) return false;

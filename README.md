@@ -315,7 +315,7 @@ For example, if all three transfer checks are confirmed but a designer still owe
 Suppose the team reopened one file transfer check and added a request for a logo. You want both in a ticket without repeating the five tasks that were already open.
 
 1. Choose **Start tracking** before the meeting or [use an earlier draft](#catch-up-from-an-earlier-draft) afterward.
-2. Under **Review and copy open work**, check **Only new or reopened work since the recap began**.
+2. Under **Review and copy open work**, check **Limit open work to changes since the recap began**.
 3. Review the list and choose **Copy open work** before stopping the recap.
 
 The list includes checks that went from confirmed to unchecked and the full current text of each new or revised **Open items** field. It skips unchanged notes, cleared notes and changes limited to owners or dates. Owner and deadline filters use the current values. Choose **Omit owners and notes from open work** to replace each included note with a reminder.
@@ -326,6 +326,16 @@ For a Markdown ticket from two saved files, pass the latest draft to `--draft` a
 
 ```sh
 node dist/cli.js work --draft after.json --since before.json --format markdown --out follow-up.md
+```
+
+### Hand over outstanding tasks to a new owner
+
+Suppose Design takes over file transfers from Production during a meeting. The logo request is unchanged, so it stays out of the default recap filter. Select **Also include all open work where the owner changed**, then choose Design under **Include sections by owner**. The list now includes the logo request and every unchecked transfer task. Other Design sections still show only reopened checks and new or revised open items.
+
+Adding or clearing an owner counts too. Choose **Unassigned sections** to find work that lost its owner. Names are case-sensitive and ignore spaces at either end. Review unchanged notes before sharing or choose **Omit owners and notes from open work**.
+
+```sh
+node dist/cli.js work --draft after.json --since before.json --include-reassigned --owner Design --out design.txt
 ```
 
 ### Send a team just the work due by Friday

@@ -7,7 +7,8 @@ const help = `offboardfirst — offline project handoffs
 
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
-  offboardfirst work --draft FILE [--since EARLIER_FILE] [--owner NAME | --unassigned] [--due-by YYYY-MM-DD | --undated]
+  offboardfirst work --draft FILE [--since EARLIER_FILE [--include-reassigned]]
+    [--owner NAME | --unassigned] [--due-by YYYY-MM-DD | --undated]
     [--omit-owners-and-notes] [--format text|markdown] --out FILE
   offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
@@ -37,6 +38,7 @@ Compare shows changes between two drafts of the same project type.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
 Work saves all open tasks and follow-ups as plain text by default.
 Use --since with an earlier draft of the same project for reopened checks and new or revised open items only.
+Add --include-reassigned to include all open work where the owner was added, changed or cleared.
 Use --owner for an exact case-sensitive match or --unassigned for sections without an owner.
 Use --due-by YYYY-MM-DD for deadlines on or before that day or --undated for sections without a date.
 Use --format markdown for a ticket checklist.
@@ -48,7 +50,7 @@ Output files must be new.`;
 const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
-  work: ['draft', 'since', 'owner', 'unassigned', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
+  work: ['draft', 'since', 'include-reassigned', 'owner', 'unassigned', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
   agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   compare: ['before', 'after', 'out'],
@@ -91,7 +93,7 @@ function main([command, ...args]: string[]) {
     const name = arg.slice(2);
     if (!arg.startsWith('--') || !allowed.includes(name)) throw new Error(`Unsupported option for ${command}. See --help.`);
     if (flags.has(name)) throw new Error(`Duplicate option --${name}.`);
-    if (name === 'unassigned' || name === 'undated' || name === 'omit-owners-and-notes') {
+    if (['unassigned','undated','omit-owners-and-notes','include-reassigned'].includes(name)) {
       flags.set(name, 'true');
       continue;
     }
@@ -156,13 +158,15 @@ function main([command, ...args]: string[]) {
     const dueBy = flags.get('due-by');
     if (dueBy && flags.has('undated')) throw new Error('Choose either --due-by or --undated.');
     if (dueBy && !kit.validDate(dueBy)) throw new Error('Use --due-by YYYY-MM-DD with a valid date.');
+    const includeReassigned = flags.has('include-reassigned');
+    if (includeReassigned && !flags.has('since')) throw new Error('--include-reassigned requires --since.');
     const draft = readDraft(required('draft'), kit);
     const since = flags.has('since') ? readDraft(required('since'), kit, '--since draft') : undefined;
     if (since && !kit.sameProject(draft,since)) {
       throw new Error('Use matching drafts with the same project type, client, project name and agency. Client and project names are required.');
     }
     const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, {
-      owner, format, since, omitOwnersAndNotes: flags.has('omit-owners-and-notes'),
+      owner, format, since, includeReassigned, omitOwnersAndNotes: flags.has('omit-owners-and-notes'),
       deadline: dueBy ? {dueBy} : flags.has('undated') ? 'undated' : undefined,
     });
     if (!work) throw new Error('No open work for this selection.');
