@@ -91,12 +91,14 @@ export function createKit() {
       // A new owner needs the full outstanding list, including unchanged notes.
       const reassigned = previous && previous.owner.trim() !== (followUp?.owner ?? '').trim();
       const earlier = includeReassigned && reassigned ? undefined : previous;
-      const remaining = group.items.filter((_, j) => !checked.has(`${i}-${j}`) &&
+      // Keep positions so the agenda can detect swapped checks without retaining task wording.
+      const unchecked = [...group.items.keys()].filter(j => !checked.has(`${i}-${j}`) &&
         (!earlier || earlier.items[j]!.checked));
+      const remaining = unchecked.map(j => group.items[j]!);
       const note = clean(followUp?.action);
       const action = earlier && clean(earlier.action) === note ? '' : note;
       if (!remaining.length && !action) continue;
-      groups.push({index:i, title:group.title, remaining, action, owner:clean(followUp?.owner), due:clean(followUp?.due)});
+      groups.push({index:i, title:group.title, remaining, unchecked, action, owner:clean(followUp?.owner), due:clean(followUp?.due)});
     }
     return groups;
   }
@@ -273,10 +275,10 @@ export function createKit() {
   function statusRows(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[],
                       owners?: Map<string, number>) {
     // Only fixed labels, counts and valid dates belong in the shared update.
-    return openSections(key, checked, followUps).map(({index, title, remaining, owner, action, due}) => {
+    return openSections(key, checked, followUps).map(({index, title, unchecked, owner, action, due}) => {
       const date = validDate(due) ? due : '';
       const parts = [title];
-      if (remaining.length) parts.push(`${remaining.length} unchecked`);
+      if (unchecked.length) parts.push(`${unchecked.length} unchecked`);
       if (action) parts.push('Open items');
       if (!owner) parts.push('Needs owner');
       // Keep exact trimmed names in the private selector, never in report rows.
@@ -286,7 +288,7 @@ export function createKit() {
         ownerId = owners.get(name) ?? owners.size + 1;
         owners.set(name, ownerId);
       }
-      return {index, date, title, needsOwner: !owner, ownerId, itemsOnly: remaining.length === 0, text: parts.join(' · ')};
+      return {index, date, title, needsOwner: !owner, ownerId, unchecked, hasItems:Boolean(action), text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -373,7 +375,7 @@ export function createKit() {
       rows = pool.filter(row => row.needsOwner || !row.date);
     } else if (focus === 'items-only') {
       label = ' · All checks confirmed, items still open';
-      rows = pool.filter(row => row.itemsOnly);
+      rows = pool.filter(row => !row.unchecked.length);
     } else if (focus === 'last-section') {
       label = ' · Drafts with one open section';
       // Another owner's work still counts toward the draft's total.

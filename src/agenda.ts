@@ -9,6 +9,9 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const add = byId('agenda-add') as HTMLButtonElement;
   const more = byId('agenda-more') as HTMLInputElement;
   const revision = byId('agenda-revision') as HTMLInputElement;
+  const review = byId('agenda-refresh-review') as HTMLDetailsElement;
+  const summary = byId('agenda-refresh-summary');
+  const refreshChanges = byId('agenda-refresh-changes');
   const undo = byId('agenda-undo') as HTMLButtonElement;
   const date = byId('agenda-date') as HTMLInputElement;
   const through = byId('agenda-through') as HTMLInputElement;
@@ -27,7 +30,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const status = byId('agenda-status');
   const warning = byId('agenda-warning');
   let input = kit.agendaInput();
-  let previous: {number: number; rows: typeof input.groups[number]; filename: string} | undefined;
+  type Rows = typeof input.groups[number];
+  let previous: {number: number; rows: Rows; filename: string} | undefined;
   let events: ReturnType<typeof kit.agenda>['events'] = [];
   let lastDownload: ReturnType<typeof snapshot> | undefined;
   let calendarId = '';
@@ -113,8 +117,41 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   byId('agenda-clear').onclick = reset;
   open.onclick = () => picker.click();
   add.onclick = () => more.click();
+  function reviewRefresh(number: number, before: Rows, after: Rows) {
+    // Compare the complete draft by section, even if the current view excludes it.
+    const lines: string[] = [];
+    for (const old of before) {
+      const row = after.find(item => item.index === old.index);
+      if (!row) {
+        lines.push(`Closed · ${old.title}` + (old.date ? ` · Was due ${old.date}` : ''));
+        continue;
+      }
+      const edits: string[] = [];
+      const confirmed = old.unchecked.filter(i => !row.unchecked.includes(i)).length;
+      const reopened = row.unchecked.filter(i => !old.unchecked.includes(i)).length;
+      if (confirmed) edits.push(`${confirmed} newly confirmed`);
+      if (reopened) edits.push(`${reopened} reopened`);
+      if (old.hasItems !== row.hasItems) edits.push(row.hasItems ? 'Open items added' : 'Open items cleared');
+      if (old.ownerId !== row.ownerId) {
+        edits.push(old.needsOwner ? 'Owner assigned' : row.needsOwner ? 'Owner removed' : 'Owner changed');
+      }
+      if (old.date !== row.date) edits.push(`${old.date || 'No date'} → ${row.date || 'No date'}`);
+      if (edits.length) lines.push([row.title, ...edits].join(' · '));
+    }
+    for (const row of after) {
+      if (!before.some(item => item.index === row.index)) {
+        lines.push(`Reopened · ${row.text} · ${row.date || 'Needs date'}`);
+      }
+    }
+    summary.textContent = `Draft ${number} refresh · ${lines.length} section${lines.length === 1 ? '' : 's'} changed`;
+    refreshChanges.textContent = lines.join('\n') || 'No changes to agenda details';
+    review.hidden = false;
+  }
   function forgetRefresh() {
     previous = undefined;
+    review.hidden = true;
+    review.open = false;
+    summary.textContent = refreshChanges.textContent = '';
     undo.hidden = true;
     undo.disabled = false;
     undo.textContent = '';
@@ -233,6 +270,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     if (target !== undefined) {
       const name = names.children[target - 1]!.querySelector('bdi')!;
       previous = {number:target, rows:input.groups[target - 1]!, filename:name.textContent!};
+      reviewRefresh(target, previous.rows, next.groups[target - 1]!);
       name.textContent = files[0]!.name;
       undo.textContent = `Undo refresh of Draft ${target}`;
       undo.hidden = false;

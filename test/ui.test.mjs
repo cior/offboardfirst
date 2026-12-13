@@ -3648,6 +3648,65 @@ test('refreshing one draft preserves filters, unchecked drafts and IDs across cl
   assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),ids);
 });
 
+test('refresh review catches hidden work and swapped checks without including private text or changing exports', async t => {
+  const editor = page(t);
+  const {get,w,fill} = editor;
+  const files = captureDownloads(w);
+  fill();
+  get('#draft-save').click();
+  const draft = JSON.parse(await files[0].text);
+  const [transfer,billing,access,support] = draft.sections;
+  transfer.due = '2028-03-01';
+  billing.items[0].checked = true;
+  billing.owner = 'Private team';
+  access.action = 'Private note';
+  support.items.forEach(item => item.checked = true);
+  const first = JSON.stringify(draft);
+  await agendaPicker(editor)(first,first);
+  const review = get('#agenda-refresh-review'), report = get('#agenda-refresh-changes');
+  assert.equal(review.hidden,true);
+  get('#agenda-key').open = true;
+  get('#agenda-names input[value="2"]').click();
+  const preview = get('#agenda-preview').textContent;
+  get('#agenda-calendar').click();
+  transfer.items.forEach(item => item.checked = true);
+  billing.items[0].checked = false;
+  billing.items[1].checked = true;
+  billing.owner = 'Other team';
+  Object.assign(access,{action:'',owner:'Private team',due:'2028-03-02'});
+  support.action = 'Private follow-up';
+  const revision = agendaPicker(editor,'#agenda-revision');
+  get('[aria-label="Refresh Draft 2"]').click();
+  await revision(JSON.stringify(draft));
+  assert.equal(review.hidden,false);
+  assert.equal(get('#agenda-refresh-summary').textContent,'Draft 2 refresh · 4 sections changed');
+  review.open = true;
+  assert.equal(report.textContent,[
+    'Closed · Repository & asset transfer · Was due 2028-03-01',
+    'DNS, hosting & billing ownership · 1 newly confirmed · 1 reopened · Owner changed',
+    'Agency access & credential rotation · Open items cleared · Owner assigned · No date → 2028-03-02',
+    'Reopened · Post-launch support & warranty · Open items · Needs owner · Needs date',
+  ].join('\n'));
+  assert.equal(get('#agenda-changes').textContent,'No calendar changes');
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview);
+  get('#agenda-calendar').click();
+  assert.doesNotMatch(await files[2].text,/Draft 2|Private|Reopened|Closed|Other team|20280302/i);
+  Object.assign(access,{owner:'',due:'',action:'Private edit'});
+  get('[aria-label="Refresh Draft 2"]').click();
+  await revision(JSON.stringify(draft));
+  assert.equal(report.textContent,'Agency access & credential rotation · Open items added · Owner removed · 2028-03-02 → No date');
+  billing.owner = ' Other team ';
+  support.action = 'Reworded note';
+  get('[aria-label="Refresh Draft 2"]').click();
+  await revision(JSON.stringify(draft));
+  assert.equal(report.textContent,'No changes to agenda details');
+  get('#agenda-undo').click();
+  assert.equal(review.hidden,true);
+  assert.equal(review.open,false);
+  assert.equal(report.textContent,'');
+});
+
 test('undo refresh restores one agenda file and its event IDs while keeping later additions and filters', async t => {
   const editor = page(t);
   const {get,w,fill,enter} = editor;
@@ -3723,6 +3782,8 @@ test('only the last successful refresh can be undone and a removed owner stays s
   assert.equal(undo.disabled,true);
   await pending;
   assert.equal(undo.textContent,'Undo refresh of Draft 2');
+  assert.equal(get('#agenda-refresh-summary').textContent,'Draft 2 refresh · 1 section changed');
+  assert.match(get('#agenda-refresh-changes').textContent,/Owner assigned · 2028-03-01 → 2028-03-02/);
   undo.click();
   assert.equal(owner.selectedOptions[0].text,'Owner · Incoming team');
   assert.match(get('#agenda-preview').textContent,/No matching open sections/);
@@ -3740,6 +3801,8 @@ test('only the last successful refresh can be undone and a removed owner stays s
     else await choose(first);
     assert.equal(undo.hidden,true);
     assert.equal(undo.textContent,'');
+    assert.equal(get('#agenda-refresh-review').hidden,true);
+    assert.equal(get('#agenda-refresh-changes').textContent,'');
   }
 });
 

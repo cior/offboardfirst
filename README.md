@@ -154,6 +154,10 @@ When one project changes, open **Show filenames (private)** and choose **Refresh
 
 **Refresh…** appears only for drafts with client and project names. The revised file must match those names, the agency and the project type. Check which version is newer yourself. A mismatch or unreadable file leaves the agenda unchanged.
 
+After a refresh, expand **Draft 2 refresh** (using the number of the draft you refreshed) above the undo button. The review covers the whole draft, even if you unchecked it or filtered to one owner. For example, if a teammate confirms one billing check and reopens another, you’ll see both changes even though the total stayed the same.
+
+The review lists closed and reopened sections. For sections that stayed open, it shows check changes, owner changes, deadline moves and whether open items were added or cleared. It skips edits to the wording of a note. Only the latest successful refresh has a review. It stays out of the copied agenda and calendar.
+
 Picked an older file by mistake? Under **Show filenames (private)**, choose **Undo refresh of Draft 2** to bring back that draft’s previous filename and open work. Your current filters, checkboxes and any drafts added since the refresh stay in place. If you downloaded a calendar, the comparison updates against that download. Undo leaves saved files and imported events alone.
 
 You can undo only the last successful refresh. Replacing or clearing the list, resetting the page or closing it clears undo.
