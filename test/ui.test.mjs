@@ -2435,6 +2435,37 @@ test('agenda filters update copy and calendar together without renumbering match
   assert.equal(preview.textContent,'');
 });
 
+test('items-only agenda finds sections kept open solely by notes and respects the owner filter', async t => {
+  const editor = page(t,'file:///handoff.html#example');
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  enter('action','Private undated item',1);
+  enter('action','Private item with an unchecked task',2);
+  enter('due','2028-03-01',2);
+  get('#groups section:nth-of-type(3) input[type=checkbox]').click();
+  get('#draft-save').click();
+  await agendaPicker(editor)(await files[0].text);
+  const preview = get('#agenda-preview'), calendar = get('#agenda-calendar');
+  const focus = get('#agenda-focus');
+  focus.value = 'items-only';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.match(preview.textContent,/Showing 2 of 3 open sections .*1 undated/);
+  assert.match(preview.textContent,/Repository & asset transfer · Open items/);
+  assert.match(preview.textContent,/Needs date · DNS, hosting & billing ownership · Open items/);
+  assert.doesNotMatch(preview.textContent,/unchecked|Private|logo|Design team|Example Bakery/i);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  const events = await files[1].text;
+  assert.deepEqual(events.match(/^SUMMARY:.+$/gm),['SUMMARY:Draft 1: Repository & asset transfer']);
+  assert.doesNotMatch(events,/Private|logo|Design team|Example Bakery/i);
+  const owner = get('#agenda-owner');
+  owner.value = '0';
+  owner.dispatchEvent(new w.Event('change'));
+  assert.match(preview.textContent,/Showing 1 of 3 open sections .*1 undated/);
+  assert.equal(calendar.disabled,true);
+});
+
 test('meeting ranges allow a single day and clear stale exports when dates become invalid', async t => {
   const editor = page(t);
   const {get,w,enter} = editor;

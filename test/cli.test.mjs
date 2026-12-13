@@ -261,6 +261,11 @@ test('agenda merges open sections by date and keeps input order for ties without
     '3 drafts · Showing 4 of 5 open sections · 1 overdue · 1 due today · 1 undated',
     rows[0],...rows.slice(2),'',
   ].join('\n'));
+  assert.equal(agenda(...args,'--focus','items-only').stdout,[
+    'Handoff agenda · 2028-02-29 · All checks confirmed, items still open',
+    '3 drafts · Showing 1 of 5 open sections · 0 overdue · 1 due today · 0 undated',
+    rows[1],'',
+  ].join('\n'));
   assert.equal(agenda(...args,'--focus','shared').stdout,[
     'Handoff agenda · 2028-02-29 · Dates shared across drafts',
     '3 drafts · Showing 2 of 5 open sections · 0 overdue · 2 due today · 0 undated',
@@ -350,6 +355,7 @@ test('calendar keeps matching deadlines distinct and omits undated, completed an
   first.sections[0].due = '2028-01-01';
   Object.assign(first.sections[1],{owner:'Private team',action:'Private note',due:'2028-02-29'});
   second.sections[0].due = '2028-02-28';
+  second.sections[0].action = 'Private note alongside unchecked tasks';
   second.sections[1].due = '2028-02-29';
   const a = join(dir,'private-site.json'), b = join(dir,'private-app.json'), out = join(dir,'dates.ics');
   writeFileSync(a,JSON.stringify(first));
@@ -373,6 +379,7 @@ test('calendar keeps matching deadlines distinct and omits undated, completed an
   for (const [focus,extra,expected] of [
     ['due',['--as-of','2028-02-28'],['Draft 2: Repository & asset transfer']],
     ['gaps',[],['Draft 2: Repository & asset transfer','Draft 2: DNS\\, hosting & billing ownership']],
+    ['items-only',[],['Draft 1: DNS\\, hosting & billing ownership']],
     ['shared',[],['Draft 1: DNS\\, hosting & billing ownership','Draft 2: DNS\\, hosting & billing ownership']],
   ]) {
     const output = join(dir,focus + '.ics');

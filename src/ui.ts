@@ -675,6 +675,7 @@ export function buildUi() {
 <option value="due">Due by meeting date</option>
 <option value="range">Due from meeting date through…</option>
 <option value="gaps">Missing owner or date</option>
+<option value="items-only">All checks confirmed, items still open</option>
 <option value="shared">Dates shared across drafts</option>
 <option value="overlaps">Same owner and date across drafts</option>
 </select></label>

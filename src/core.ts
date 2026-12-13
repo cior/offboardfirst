@@ -266,7 +266,7 @@ export function createKit() {
         ownerId = owners.get(name) ?? owners.size + 1;
         owners.set(name, ownerId);
       }
-      return {date, title, needsOwner: !owner, ownerId, text: parts.join(' · ')};
+      return {date, title, needsOwner: !owner, ownerId, itemsOnly: remaining.length === 0, text: parts.join(' · ')};
     });
   }
   function timing(date: string, today: string) {
@@ -342,6 +342,9 @@ export function createKit() {
     } else if (focus === 'gaps') {
       label = ' · Missing owner or date';
       rows = pool.filter(row => row.needsOwner || !row.date);
+    } else if (focus === 'items-only') {
+      label = ' · All checks confirmed, items still open';
+      rows = pool.filter(row => row.itemsOnly);
     } else if (focus === 'shared' || focus === 'overlaps') {
       label = focus === 'shared' ? ' · Dates shared across drafts' : ' · Same owner and date across drafts';
       const keyFor = (row: typeof pool[number]) => focus === 'shared' ? row.date :
@@ -367,7 +370,7 @@ export function createKit() {
         return [{...row, text:`Overlap ${number} · ${row.text}`}];
       });
     } else if (focus !== 'all') {
-      throw new Error('Choose all, due, range, gaps, shared or overlaps for --focus.');
+      throw new Error('Choose all, due, range, gaps, items-only, shared or overlaps for --focus.');
     }
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;

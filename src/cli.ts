@@ -29,6 +29,7 @@ Both default to --focus all. Use --focus due for work due on or before the meeti
 Use --focus range --through YYYY-MM-DD for deadlines from the meeting date through that day, inclusive.
 Use --as-of YYYY-MM-DD to set the meeting date (default today). Calendar accepts it only for due or range.
 Use --focus gaps for sections missing an owner or date. Calendars omit undated work.
+Use --focus items-only for sections with all checks confirmed but open items remaining.
 Use --focus shared for dates with open work due in at least two drafts.
 Use --focus overlaps for the same owner and due date in at least two drafts.
 Compare shows changes between two drafts of the same project type.

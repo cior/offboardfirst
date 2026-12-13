@@ -174,6 +174,7 @@ Under **Include in agenda and calendar**, choose which open sections to discuss.
 | Due by meeting date | `--focus due` | Overdue or due on the meeting date |
 | Due from meeting date through… | `--focus range --through YYYY-MM-DD` | Deadlines from the meeting date through the chosen end date, including both days |
 | Missing owner or date | `--focus gaps` | Missing either field or both, including future deadlines without owners |
+| All checks confirmed, items still open | `--focus items-only` | Sections where every box is checked and **Open items** still has text |
 | Dates shared across drafts | `--focus shared` | All open sections due on a day when at least two drafts have work due |
 | Same owner and date across drafts | `--focus overlaps` | Open sections assigned to the same owner on the same day in at least two drafts |
 
@@ -182,6 +183,12 @@ For example, in the agenda above, the deadline view shows the first two sections
 ```sh
 node dist/cli.js agenda --draft site.json --draft app.json --focus due --as-of 2028-02-29
 node dist/cli.js agenda --draft site.json --draft app.json --focus gaps
+```
+
+Save the example handoff with the logo still due. Load that draft into the agenda and choose **All checks confirmed, items still open**. You’ll see **Repository & asset transfer** even though the progress bar shows 12 of 12. The filter checks each section separately. If you uncheck a transfer task and load the updated draft, that section drops out of this view. The agenda includes undated items, while the calendar includes only dated ones. Both omit the note itself.
+
+```sh
+node dist/cli.js agenda --draft offboardfirst-draft.json --focus items-only
 ```
 
 To spot busy handoff days, choose **Dates shared across drafts**. If two website sections and one app section are due Friday, all three appear. If the app section closes, Friday drops out. The filter checks all dates, including past and future deadlines. Choose one file per project because two snapshots of the same project count as two drafts.
