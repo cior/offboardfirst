@@ -28,6 +28,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const namedOwners = byId('named-owners');
   const workEmpty = byId('work-empty');
   const copyWork = document.querySelector<HTMLButtonElement>('[data-copy="work"]')!;
+  const printWork = byId('print-work') as HTMLButtonElement;
   const downloadDates = byId('download-dates') as HTMLButtonElement;
   const dateStatus = byId('date-status');
   const move = byId('move-dates') as HTMLDetailsElement;
@@ -330,19 +331,23 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const missingRecap = workSince.checked && !meetingBaseline;
     byId('work-reassigned-option').hidden = !workSince.checked;
     if (!workSince.checked) workReassigned.checked = false;
-    const openWork = workOwner.value && !missingDate && !missingRecap ? kit.openWork(key, checked, followUps, {
-      since: workSince.checked ? meetingBaseline : undefined,
-      includeReassigned: workReassigned.checked,
-      owner, format, omitOwnersAndNotes: omitOwnersAndNotes.checked,
-      deadline: dueBy ? {dueBy: workDueBy.value} : workDeadline.value === 'undated' ? 'undated' : undefined,
-    }) : '';
+    function renderWork(format: 'text' | 'markdown' | 'html') {
+      if (!workOwner.value || missingDate || missingRecap) return '';
+      return kit.openWork(key, checked, followUps, {
+        since: workSince.checked ? meetingBaseline : undefined,
+        includeReassigned: workReassigned.checked,
+        owner, format, omitOwnersAndNotes: omitOwnersAndNotes.checked,
+        deadline: dueBy ? {dueBy: workDueBy.value} : workDeadline.value === 'undated' ? 'undated' : undefined,
+      });
+    }
+    const openWork = renderWork(format);
     work.textContent = openWork;
     work.hidden = !openWork;
-    copyWork.disabled = !openWork;
+    printWork.disabled = copyWork.disabled = !openWork;
     workEmpty.hidden = Boolean(openWork);
-    workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying.' :
-      missingDate ? 'Choose a valid deadline before copying.' :
-      missingRecap ? 'Start or resume a meeting recap above, or clear the recap filter before copying.' :
+    workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying or printing.' :
+      missingDate ? 'Choose a valid deadline before copying or printing.' :
+      missingRecap ? 'Start or resume a meeting recap above, or clear the recap filter before copying or printing.' :
       workReassigned.checked ? 'No new, revised, reopened or reassigned work for this selection.' :
       workSince.checked ? 'No reopened checks or new or revised open items for this selection.' :
       filtered ? 'No open work for this selection.' : 'All checks are confirmed and no open items remain.';
@@ -370,7 +375,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     byId('hint').hidden = ready;
     preview.value = ready ? kit.message(fields) : '';
     byId('markdown').textContent = ready ? kit.bundle(key, fields, checked, followUps) : '';
-    return {events, changes, key, fields, checked, followUps, ready};
+    return {events, changes, key, fields, checked, followUps, ready, renderWork};
   }
   form.addEventListener('submit', event => event.preventDefault());
   const editor = byId('editor');
@@ -457,6 +462,12 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  printWork.onclick = () => {
+    const sheet = refresh().renderWork('html');
+    if (!sheet) return;
+    download(sheet, 'text/html', 'open-work.html');
+    workStatus.textContent = 'Open the downloaded HTML file to review and print your list.';
+  };
   downloadDates.onclick = () => {
     const {events} = refresh();
     if (!events.length) return;
@@ -655,7 +666,11 @@ export function buildUi() {
 <small id="work-hint">When checked, the list keeps due dates and replaces notes with a reminder to review open items privately. The full handoff and saved drafts still include owners and notes.</small>
 <pre id="work"></pre>
 <p id="work-empty" role="status" hidden></p>
+<div class="actions">
 <button data-copy="work" disabled>Copy open work</button>
+<button id="print-work" disabled>Download printable list</button>
+</div>
+<small>The printable list includes only the work shown above. Review owners and notes before sharing.</small>
 <div role="status" id="work-status"></div>
 </details>
 <details id="date-review">

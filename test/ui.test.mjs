@@ -693,6 +693,35 @@ test('printable handout preserves open items after every check and treats entrie
   get('#clear').click();
   assert.equal(button.disabled,true);
 });
+test('printable open work needs no client details and prints only visible tasks as static text', async t => {
+  const {get,enter,filterWork,w} = page(t);
+  const files = captureDownloads(w);
+  const button = get('#print-work');
+  enter('contact','Private contact');
+  enter('owner','Design & <b>print</b>');
+  enter('due','2028-02-29');
+  enter('action','Send <em>logo</em> & artwork');
+  enter('action','Private renewal',1);
+  get('[value="0-0"]').click();
+  filterWork('Owner · Design & <b>print</b>');
+  button.click();
+  assert.equal(files[0].name,'open-work.html');
+  assert.equal(files[0].type,'text/html;charset=utf-8');
+  const html = await files[0].text;
+  assert.doesNotMatch(html,/Private|licensed media|DNS, hosting/);
+  const doc = new w.DOMParser().parseFromString(html,'text/html');
+  assert.equal(doc.querySelector('script,link,img,iframe,form,button,input,em,b'),null);
+  assert.match(doc.querySelector('meta[http-equiv]').content,/default-src 'none'/);
+  assert.equal(doc.querySelector('h1').textContent,'Filtered open work');
+  assert.equal(doc.querySelectorAll('section').length,1);
+  assert.equal(doc.querySelector('p').textContent,'Owner Design & <b>print</b> · Due 2028-02-29');
+  assert.equal(doc.querySelectorAll('li').length,3);
+  assert.equal(doc.querySelector('li:last-child').textContent,'Follow-up Send <em>logo</em> & artwork');
+  enter('owner','New team');
+  assert.equal(button.disabled,true);
+  button.click();
+  assert.equal(files.length,1);
+});
 test('calendar preview tracks open work even without project details', t => {
   const {get,enter,w} = page(t);
   const button = get('#download-dates');
@@ -1456,8 +1485,22 @@ test('work --since matches the earlier-draft preview with current team, deadline
   const expandedTicket = exportTicket(join(dir,'expanded.md'),'--include-reassigned');
   assert.equal(expandedTicket.match(/^- \[ \]/gm).length,5);
   assert.equal(expandedTicket.match(/Review open items privately/g).length,2);
+  get('#print-work').click();
+  const sheet = join(dir,'work.html');
+  const result = spawnSync(process.execPath,['dist/cli.js','work','--draft',after,'--since',before,
+    '--include-reassigned','--owner','Design','--due-by','2028-02-29','--omit-owners-and-notes',
+    '--format','html','--out',sheet],{encoding:'utf8'});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,`Wrote ${sheet}\n`);
+  const html = await files[2].text;
+  assert.equal(readFileSync(sheet,'utf8'),html);
+  assert.doesNotMatch(html,/Design|note|Other team|Agency access|Post-launch|Acme|Northwind|Site refresh/);
+  assert.equal(html.match(/<li>/g).length,5);
+  assert.equal(html.match(/Review open items privately/g).length,2);
+  assert.equal(html.match(/2028-02-29/g).length,2);
   enter('project','Different project');
   assert.equal(get('#work').textContent,'');
+  assert.equal(get('#print-work').disabled,true);
   assert.equal(get('[data-copy=work]').disabled,true);
   enter('project','Site refresh');
   assert.equal(get('#work').textContent + '\n',expandedTicket);

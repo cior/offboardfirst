@@ -9,7 +9,7 @@ const help = `offboardfirst — offline project handoffs
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst work --draft FILE [--since EARLIER_FILE [--include-reassigned]]
     [--owner NAME | --unassigned] [--due-by YYYY-MM-DD | --undated]
-    [--omit-owners-and-notes] [--format text|markdown] --out FILE
+    [--omit-owners-and-notes] [--format text|markdown|html] --out FILE
   offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--out FILE]
@@ -41,7 +41,7 @@ Use --since with an earlier draft of the same project for reopened checks and ne
 Add --include-reassigned to include all open work where the owner was added, changed or cleared.
 Use --owner for an exact case-sensitive match or --unassigned for sections without an owner.
 Use --due-by YYYY-MM-DD for deadlines on or before that day or --undated for sections without a date.
-Use --format markdown for a ticket checklist.
+Use --format markdown for a ticket checklist or --format html for a printable list of the selected work.
 Use --omit-owners-and-notes to keep tasks and dates with a reminder for each section with notes.
 Handout saves a printable HTML checklist without the cover message.
 Work lists, handouts and draft bundles include names and notes by default and require --out.
@@ -154,7 +154,9 @@ function main([command, ...args]: string[]) {
   if (command === 'work') {
     required('out');
     const format = flags.get('format') ?? 'text';
-    if (format !== 'text' && format !== 'markdown') throw new Error('Choose --format text or markdown.');
+    if (format !== 'text' && format !== 'markdown' && format !== 'html') {
+      throw new Error('Choose --format text, markdown or html.');
+    }
     const dueBy = flags.get('due-by');
     if (dueBy && flags.has('undated')) throw new Error('Choose either --due-by or --undated.');
     if (dueBy && !kit.validDate(dueBy)) throw new Error('Use --due-by YYYY-MM-DD with a valid date.');
@@ -170,7 +172,7 @@ function main([command, ...args]: string[]) {
       deadline: dueBy ? {dueBy} : flags.has('undated') ? 'undated' : undefined,
     });
     if (!work) throw new Error('No open work for this selection.');
-    return output(work + '\n');
+    return output(format === 'html' ? work : work + '\n');
   }
   if (command === 'ui') {
     required('out');

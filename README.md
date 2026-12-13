@@ -306,7 +306,7 @@ Choose **Review and copy open work** below the checklist to prepare a plain-text
 
 To send a team just its tasks, enter the same **Owner** under **Add follow-up** in each of its sections. Under **Include sections by owner**, choose that team and review the preview. Names are case-sensitive and ignore spaces at either end. Each match includes the entire section's open work, including any notes. Choose **Unassigned sections** to find work that still needs an owner or **All sections** to see everything again.
 
-If you rename or remove the last entry for the selected owner, choose a new filter before copying. The owner and deadline filters only change the open work preview and copy. The full client handoff, printable handout and calendar still cover the whole project.
+If you rename or remove the last entry for the selected owner, choose a new filter before copying. The owner and deadline filters apply to the open work preview, copy and printable list. The full client handoff, printable handout and calendar still cover the whole project.
 
 For example, if all three transfer checks are confirmed but a designer still owes a logo, enter `Send final logo` under **Open items**. The task stays on the list until you clear that field. An owner or date alone won't keep a completed section on the list. The full Markdown still includes those details.
 
@@ -349,6 +349,18 @@ The terminal accepts the same filters. For example, make a Markdown ticket for D
 ```sh
 node dist/cli.js work --draft handoff.json --owner "Design team" --due-by 2028-03-03 --format markdown --out friday.md
 node dist/cli.js work --draft handoff.json --unassigned --undated --out to-schedule.txt
+```
+
+### Print one team’s open work
+
+Under **Review and copy open work**, choose a team and any deadline or meeting filters. Review the preview and choose **Download printable list**. Open `open-work.html` and print it or save it as a PDF. Each remaining task and follow-up has a box to tick on paper. **Copy format** affects only the clipboard.
+
+The list leaves out project details and completed checks. Owners and notes appear by default. Select **Omit owners and notes from open work** to keep the deadlines and replace each note with a reminder. The separate **Download printable handout** always includes the full project.
+
+For a printable list of Design’s tasks due by Friday, run
+
+```sh
+node dist/cli.js work --draft handoff.json --owner Design --due-by 2028-03-03 --format html --out design.html
 ```
 
 ### Paste a checklist into a ticket
@@ -465,7 +477,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | --- | --- |
 | `audit` | Five day-one checks to print or paste into a ticket |
 | `status --draft FILE` | Check counts and open sections by deadline, without names or notes |
-| `work --draft FILE --out FILE` | Open tasks and follow-ups as plain text or Markdown, optionally filtered by owner and deadline |
+| `work --draft FILE --out FILE` | Open tasks and follow-ups as plain text, Markdown or printable HTML, optionally filtered by owner and deadline |
 | `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
 | `calendar --draft FILE [--draft FILE ...] --out FILE` | One calendar of due dates across saved drafts, labeled by draft number |
 | `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |

@@ -102,7 +102,7 @@ export function createKit() {
   }
   function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], options: {
     owner?: string; deadline?: 'undated' | {dueBy: string}; since?: Draft; includeReassigned?: boolean;
-    format?: 'text' | 'markdown'; omitOwnersAndNotes?: boolean;
+    format?: 'text' | 'markdown' | 'html'; omitOwnersAndNotes?: boolean;
   } = {}) {
     const {owner: selectedOwner, deadline, format, omitOwnersAndNotes} = options;
     const groups = openSections(key, checked, followUps, options.since, options.includeReassigned);
@@ -111,15 +111,19 @@ export function createKit() {
       if (selectedOwner !== undefined && (followUps[index]?.owner ?? '').trim() !== selectedOwner) return false;
       if (deadline === 'undated') return !due;
       return !deadline || (validDate(due) && due <= deadline.dueBy);
+    }).map(group => {
+      // Apply privacy choices after filtering, before rendering any format.
+      if (!omitOwnersAndNotes) return group;
+      return {...group, owner:'', action:group.action ? 'Review open items privately' : ''};
     });
+    if (!visible.length) return '';
+    if (format === 'html') {
+      const filtered = selectedOwner !== undefined || deadline || options.since;
+      return workSheet(visible, Boolean(filtered));
+    }
     // Keep pasted names and notes from becoming literal @mentions or #references.
     const ticketText = (value: string) => markdown(value).replace(/[@#]/g, char => char === '@' ? '&#64;' : '&#35;');
     return visible.map(({title, remaining, action, owner, due}) => {
-      // Filter first so the recipient gets only their sections, including note-only work.
-      if (omitOwnersAndNotes) {
-        owner = '';
-        if (action) action = 'Review open items privately';
-      }
       if (format === 'markdown') {
         const lines = [`### ${title}`, ''];
         const details = [];
@@ -463,7 +467,61 @@ export function createKit() {
     );
     return lines.join('\n');
   }
-  // Static handout. All project data goes into text nodes, never attributes or styles.
+  // Static printouts. Put user data only in escaped text nodes.
+  function printable(title: string, body: string) {
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>${htmlText(title)}</title>
+<style>
+@page { margin: 14mm }
+body { max-width: 52rem; margin: 2rem auto; padding: 0 5%; color: #163432; font: 1rem/1.45 system-ui,sans-serif; overflow-wrap: anywhere }
+header { border-top: .25em solid #006a60; padding-top: .6em }
+small, .confirmed { color: #006a60; font-weight: bold }
+.open { color: #8a3b09; text-decoration: underline }
+small { text-transform: uppercase; letter-spacing: .1em }
+h1 { margin: .15em 0; font: 2em/1.1 Georgia,serif }
+section, footer { break-inside: avoid; border-top: 1px solid #aebeba; margin-top: 1em; padding-top: .6em }
+h2 { font-size: 1.12em; margin: 0; break-after: avoid }
+p, ul { margin: .35em 0 0; padding: 0 }
+li { list-style: none; margin: .25em 0; padding-left: 6.2em }
+b { display: inline-block; width: 7em; margin-left: -7em; font-size: .88em }
+.tasks li { padding-left: 1.8em; margin: .6em 0; break-inside: avoid }
+.tasks li::before { content: ""; display: inline-block; width: 1em; height: 1em; margin: 0 .6em 0 -1.8em; border: 1.5px solid; vertical-align: -.2em }
+footer { font-size: .9em }
+@media print {
+  body { margin: 0; padding: 0; max-width: none; font: 10.5pt/1.3 Arial,sans-serif; color: black }
+}
+</style>
+</head>
+<body>
+${body}
+</body>
+</html>\n`;
+  }
+  function workSheet(groups: ReturnType<typeof openSections>, filtered: boolean) {
+    const title = filtered ? 'Filtered open work' : 'Open work';
+    const body = groups.map(({title, remaining, action, owner, due}) => {
+      const details = [];
+      if (owner) details.push(`<strong>Owner</strong> ${htmlText(owner)}`);
+      if (due) details.push(`<strong>Due</strong> ${htmlText(due)}`);
+      const tasks = remaining.map(item => `<li>${htmlText(item)}</li>`);
+      if (action) tasks.push(`<li><strong>Follow-up</strong> ${htmlText(action)}</li>`);
+      return `<section>
+<h2>${htmlText(title)}</h2>
+${details.length ? `<p>${details.join(' · ')}</p>` : ''}
+<ul class="tasks">${tasks.join('\n')}</ul>
+</section>`;
+    });
+    return printable(title, `<header>
+<small>Project handoff</small>
+<h1>${title}</h1>
+</header>
+${body.join('\n')}`);
+  }
   function handout(key: Preset, d: Details, checked: ReadonlySet<string>, followUps: readonly FollowUp[]) {
     const groups = sections(key);
     const total = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -486,34 +544,7 @@ export function createKit() {
 ${details.length ? `<p>${details.join(' · ')}</p>` : ''}
 </section>`;
     });
-    return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Project handoff</title>
-<style>
-@page { margin: 14mm }
-body { max-width: 52rem; margin: 2rem auto; padding: 0 5%; color: #163432; font: 1rem/1.45 system-ui,sans-serif; overflow-wrap: anywhere }
-header { border-top: .25em solid #006a60; padding-top: .6em }
-small, .confirmed { color: #006a60; font-weight: bold }
-.open { color: #8a3b09; text-decoration: underline }
-small { text-transform: uppercase; letter-spacing: .1em }
-h1 { margin: .15em 0; font: 2em/1.1 Georgia,serif }
-section, footer { break-inside: avoid; border-top: 1px solid #aebeba; margin-top: 1em; padding-top: .6em }
-h2 { font-size: 1.12em; margin: 0; break-after: avoid }
-p, ul { margin: .35em 0 0; padding: 0 }
-li { list-style: none; margin: .25em 0; padding-left: 6.2em }
-b { display: inline-block; width: 7em; margin-left: -7em; font-size: .88em }
-footer { font-size: .9em }
-@media print {
-  body { margin: 0; padding: 0; max-width: none; font: 10.5pt/1.3 Arial,sans-serif; color: black }
-}
-</style>
-</head>
-<body>
-<header>
+    return printable('Project handoff', `<header>
 <small>Project handoff · ${htmlText(presets[key].title)}</small>
 <h1>${htmlText(d.project)}</h1>
 <p><strong>Client</strong> ${htmlText(d.client)} · <strong>Agency</strong> ${htmlText(d.agency)}</p>
@@ -525,9 +556,7 @@ ${body.join('\n')}
 <p>${htmlText(d.warranty || '') || 'Confirm agreed terms and end date'}</p>
 <p><strong>Contact</strong> ${htmlText(d.contact || '') || 'To confirm'}</p>
 <p>This handoff is not a legal contract or legal advice.</p>
-</footer>
-</body>
-</html>\n`;
+</footer>`);
   }
   function audit() {
     return ['# Day-one offboarding audit', '', disclaimer, '',

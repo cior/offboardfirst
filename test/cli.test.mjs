@@ -103,7 +103,9 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   reject(/No open work/,'--out',out,'--due-by','2028-02-29');
   reject(/No open work/,'--out',out,'--owner','Other team','--omit-owners-and-notes');
   reject(/Missing value/,'--out',out,'--owner','  ');
-  reject(/Choose --format/,'--out',out,'--format','html');
+  reject(/Choose --format/,'--out',out,'--format','pdf');
+  reject(/--out is required/,'--format','html');
+  reject(/No open work/,'--out',out,'--format','html','--owner','Other team');
   reject(/No open work/,'--out',out,'--owner','private team');
   for (const section of saved.sections) {
     section.items.forEach(item => item.checked = true);
