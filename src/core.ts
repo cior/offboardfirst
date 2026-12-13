@@ -349,6 +349,10 @@ export function createKit() {
     } else if (focus === 'items-only') {
       label = ' · All checks confirmed, items still open';
       rows = pool.filter(row => row.itemsOnly);
+    } else if (focus === 'last-section') {
+      label = ' · Drafts with one open section';
+      // Another owner's work still counts toward the draft's total.
+      rows = pool.filter(row => groups[row.draft - 1]!.length === 1);
     } else if (focus === 'shared' || focus === 'overlaps') {
       label = focus === 'shared' ? ' · Dates shared across drafts' : ' · Same owner and date across drafts';
       const keyFor = (row: typeof pool[number]) => focus === 'shared' ? row.date :
@@ -374,7 +378,7 @@ export function createKit() {
         return [{...row, text:`Overlap ${number} · ${row.text}`}];
       });
     } else if (focus !== 'all') {
-      throw new Error('Choose all, due, range, gaps, items-only, shared or overlaps for --focus.');
+      throw new Error('Choose all, due, range, gaps, items-only, last-section, shared or overlaps for --focus.');
     }
     const overdue = rows.filter(row => row.date && row.date < today).length;
     const dueToday = rows.filter(row => row.date === today).length;

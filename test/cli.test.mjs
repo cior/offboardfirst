@@ -287,6 +287,47 @@ test('agenda merges open sections by date and keeps input order for ties without
   assert.match(agenda(...args.slice(2,4)).stdout,/1 draft · 0 open sections .*\nNo open work\n$/);
 });
 
+test('last-section counts the entire draft even when an owner or calendar hides other work', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const busy = draft('website'), notes = draft('webapp'), checks = draft('retainer');
+  const closed = draft('website');
+  closed.details.project = 'Finished';
+  const drafts = [busy,closed,notes,checks];
+  for (const file of drafts) {
+    for (const section of file.sections) section.items.forEach(item => item.checked = true);
+  }
+  const transfer = {owner:'Private team',action:'Private note',due:'2028-02-29'};
+  Object.assign(busy.sections[0],transfer);
+  busy.sections[1].items[0].checked = false;
+  Object.assign(notes.sections[0],transfer);
+  notes.sections[1].due = '2028-02-28';
+  checks.sections[1].items[0].checked = checks.sections[1].items[1].checked = false;
+  const args = drafts.flatMap((file,i) => {
+    const path = join(dir,`private-${i}.json`);
+    writeFileSync(path,JSON.stringify(file));
+    return ['--draft',path];
+  });
+  args.push('--focus','last-section');
+  const report = run('agenda',...args,'--as-of','2028-02-29');
+  assert.equal(report.status,0,report.stderr);
+  assert.equal(report.stdout,[
+    'Handoff agenda · 2028-02-29 · Drafts with one open section',
+    '4 drafts · Showing 2 of 4 open sections · 0 overdue · 1 due today · 1 undated',
+    '- Draft 3 · Due today · Repository & asset transfer · Open items',
+    '- Draft 4 · Needs date · DNS, hosting & billing ownership · 2 unchecked · Needs owner',
+    '',
+  ].join('\n'));
+  const out = join(dir,'last.ics');
+  assert.equal(run('calendar',...args,'--unassigned','--out',out).status,2);
+  assert.equal(existsSync(out),false);
+  const calendar = run('calendar',...args,'--owner',transfer.owner,'--out',out);
+  assert.equal(calendar.status,0,calendar.stderr);
+  const events = readFileSync(out,'utf8');
+  assert.deepEqual(events.match(/^SUMMARY:.+$/gm),['SUMMARY:Draft 3: Repository & asset transfer']);
+  assert.doesNotMatch(events,/private/i);
+});
+
 test('agenda and calendar include both endpoints of a planning range across drafts', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));

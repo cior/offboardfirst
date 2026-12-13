@@ -185,6 +185,7 @@ Under **Include in agenda and calendar**, choose which open sections to discuss.
 | Due from meeting date through… | `--focus range --through YYYY-MM-DD` | Deadlines from the meeting date through the chosen end date, including both days |
 | Missing owner or date | `--focus gaps` | Missing either field or both, including future deadlines without owners |
 | All checks confirmed, items still open | `--focus items-only` | Sections where every box is checked and **Open items** still has text |
+| Drafts with one open section | `--focus last-section` | The sole open section in each qualifying draft, counting all owners |
 | Dates shared across drafts | `--focus shared` | All open sections due on a day when at least two drafts have work due |
 | Same owner and date across drafts | `--focus overlaps` | Open sections assigned to the same owner on the same day in at least two drafts |
 
@@ -199,6 +200,12 @@ Save the example handoff with the logo still due. Load that draft into the agend
 
 ```sh
 node dist/cli.js agenda --draft offboardfirst-draft.json --focus items-only
+```
+
+Choose **Drafts with one open section** to find handoffs close to completion. A website waiting on two file transfers in the same section qualifies. If billing also has an open item, the website drops out even when you filter by the transfer owner. Undated sections count toward the total and appear in the agenda. Only dated results appear in the calendar.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --focus last-section
 ```
 
 To spot busy handoff days, choose **Dates shared across drafts**. If two website sections and one app section are due Friday, all three appear. If the app section closes, Friday drops out. The filter checks all dates, including past and future deadlines. Choose one file per project because two snapshots of the same project count as two drafts.
@@ -219,7 +226,7 @@ node dist/cli.js agenda --draft site.json --draft app.json --unassigned --focus 
 node dist/cli.js calendar --draft site.json --draft app.json --owner "Design team" --focus range --as-of 2028-02-28 --through 2028-03-03 --out team.ics
 ```
 
-Names are case-sensitive and ignore spaces at either end. The owner filter runs first, so **Dates shared across drafts** requires matching work in at least two included drafts for that selection. The list keeps owners from excluded drafts so you can include those drafts again. Choosing new files resets the owner filter. Use the offline page to keep names out of shell history.
+Names are case-sensitive and ignore spaces at either end. **Dates shared across drafts** requires matching work in at least two included drafts for the selected owner. The list keeps owners from excluded drafts so you can include those drafts again. Choosing new files resets the owner filter. Use the offline page to keep names out of shell history.
 
 ### Plan one week of handoffs
 

@@ -2830,6 +2830,32 @@ test('agenda filters update copy and calendar together without renumbering match
   assert.equal(preview.textContent,'');
 });
 
+test('last-section agenda keeps draft numbers and excludes work hidden by owner or draft selection', async t => {
+  const editor = page(t,'file:///handoff.html#example');
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  get('#draft-save').click();
+  enter('action','Private second item',1);
+  get('#draft-save').click();
+  await agendaPicker(editor)(await files[1].text,await files[0].text);
+  const focus = get('#agenda-focus'), owner = get('#agenda-owner');
+  const preview = get('#agenda-preview'), calendar = get('#agenda-calendar');
+  owner.value = '1';
+  owner.dispatchEvent(new w.Event('change'));
+  assert.match(preview.textContent,/Showing 2 of 3 open sections/);
+  focus.value = 'last-section';
+  focus.dispatchEvent(new w.Event('change'));
+  assert.match(preview.textContent,/Showing 1 of 3 open sections .*\n- Draft 2 .*Repository & asset transfer/);
+  assert.doesNotMatch(preview.textContent,/Private|logo|Design team|Example Bakery/i);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  calendar.click();
+  assert.deepEqual((await files[2].text).match(/^SUMMARY:.+$/gm),['SUMMARY:Draft 2: Repository & asset transfer']);
+  get('#agenda-names input[value="2"]').click();
+  assert.match(preview.textContent,/No matching open sections/);
+  assert.equal(calendar.disabled,true);
+});
+
 test('items-only agenda finds sections kept open solely by notes and respects the owner filter', async t => {
   const editor = page(t,'file:///handoff.html#example');
   const {get,w,enter} = editor;
