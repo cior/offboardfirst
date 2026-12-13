@@ -66,10 +66,22 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const copy = byId('copy-changes') as HTMLButtonElement;
   const report = byId('meeting-report');
   const feedback = byId('meeting-status');
-  let baseline: Draft | undefined;
+  const recap = byId('draft-recap');
+  const track = byId('draft-track') as HTMLButtonElement;
+  let baseline: {draft: Draft; fromFile: boolean} | undefined;
+  function updateTrackingOption() {
+    if (recap.hidden) return;
+    const blocked = baseline ? 'Copy and stop the current recap before starting another.' :
+      choices.querySelector(':checked') ? 'Clear the selected checks to start a recap.' : '';
+    track.disabled = Boolean(blocked);
+    byId('draft-recap-hint').textContent = blocked ||
+      'If this is an earlier draft of the same project, use it as the starting point for a recap. Your current work stays in place.';
+  }
   function stopMeeting() {
     baseline = undefined;
     byId('meeting-summary').textContent = 'Track changes during a meeting';
+    byId('meeting-hint').hidden = false;
+    updateTrackingOption();
     start.hidden = false;
     stop.hidden = copy.hidden = report.hidden = true;
     report.textContent = feedback.textContent = '';
@@ -82,22 +94,38 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     showUnsaved(!current || savedText !== text);
     feedback.textContent = '';
     if (!baseline) return;
-    if (baseline.preset !== field('preset').value) return stopMeeting();
-    report.textContent = current ? kit.changeReport(baseline,current) : '';
-    report.hidden = copy.disabled = !current;
-    if (!current) feedback.textContent = 'Complete or clear invalid due dates to see changes.';
-  }
-  start.onclick = () => {
-    baseline = validSnapshot();
-    if (!baseline) {
-      feedback.textContent = 'Complete or clear invalid due dates before tracking changes.';
+    if (baseline.draft.preset !== field('preset').value) return stopMeeting();
+    if (!current || (baseline.fromFile && !kit.sameProject(current,baseline.draft))) {
+      report.textContent = '';
+      report.hidden = copy.disabled = true;
+      feedback.textContent = current ? 'Restore the matching client, project and agency to resume this recap.' :
+        'Complete or clear invalid due dates to see changes.';
       return;
     }
-    byId('meeting-summary').textContent = 'Tracking meeting changes';
+    report.textContent = kit.changeReport(baseline.draft,current);
+    report.hidden = copy.disabled = false;
+  }
+  function beginTracking(draft: Draft, fromFile: boolean) {
+    baseline = {draft,fromFile};
+    byId('meeting-summary').textContent = fromFile ? 'Changes since the selected draft' : 'Tracking meeting changes';
+    byId('meeting-hint').hidden = true;
+    updateTrackingOption();
     start.hidden = true;
     stop.hidden = copy.hidden = false;
     refresh();
-    copy.focus();
+    (copy.disabled ? stop : copy).focus();
+  }
+  start.onclick = () => {
+    const current = validSnapshot();
+    if (current) beginTracking(current,false);
+    else feedback.textContent = 'Complete or clear invalid due dates before tracking changes.';
+  };
+  track.onclick = () => {
+    if (!pending || baseline || !kit.sameProject(snapshot(),pending)) return;
+    const earlier = pending;
+    clearReview('Started a recap. Current work is unchanged.');
+    (byId('meeting') as HTMLDetailsElement).open = true;
+    beginTracking(earlier,true);
   };
   stop.onclick = () => {
     stopMeeting();
@@ -105,13 +133,15 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   };
   form.addEventListener('reset', stopMeeting);
 
-  function offerChecks(current: Draft, draft: Draft, count: number) {
-    if (!count) return;
+  function offerAlternatives(current: Draft, draft: Draft, count: number) {
     if (!kit.sameProject(current,draft)) {
       match.hidden = false;
-      match.textContent = 'To add checks separately, enter a client and project name in both drafts. Client, project and agency must match exactly, including case.';
+      match.textContent = 'To track changes or add checks, both drafts need the same project type, client and project name. Names and agency must match, including case.';
       return;
     }
+    recap.hidden = false;
+    updateTrackingOption();
+    if (!count) return;
     additions.hidden = false;
     byId('draft-additions-title').textContent = `Add confirmations only (${count} available)`;
     draft.sections.forEach(({title,items},i) => {
@@ -139,7 +169,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       if (!followUp(panel.children[i]!,'due').validity.valid) section.due = 'Invalid date';
     });
     const {groups,confirmed,reopened,cleared} = kit.draftChanges(current,draft,'preview');
-    offerChecks(current,draft,confirmed);
+    offerAlternatives(current,draft,confirmed);
     const warnings = [];
     if (current.preset !== draft.preset) {
       warnings.push(`${kit.presets[current.preset].title} → ${kit.presets[draft.preset].title}. ` +
@@ -168,6 +198,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     generation++;
     pending = undefined;
     review.hidden = true;
+    recap.hidden = track.disabled = true;
     replace.disabled = true;
     additions.open = false;
     additions.hidden = match.hidden = add.disabled = true;
@@ -253,6 +284,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     add.disabled = !count;
     add.textContent = count ? `Add ${count} selected check${count === 1 ? '' : 's'}` : 'Add selected checks';
     replace.disabled = count > 0;
+    updateTrackingOption();
     status.textContent = count ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
   };
   add.onclick = () => {

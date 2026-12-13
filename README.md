@@ -217,7 +217,19 @@ Choose **Copy changes** to share the recap. It covers every owner, even when you
 
 **Stop and clear recap** keeps your edits and discards the starting copy. Changing project type, replacing your work with a draft, resetting or closing the page also clears the recap. To compare across sessions, save a draft at each end of the meeting.
 
-### Compare two saved drafts
+### Catch up from an earlier draft
+
+If you forgot to start tracking before a meeting, you can still get a recap from a draft you saved earlier.
+
+1. Keep your latest work on the page, including any unsaved edits. If you have two files, open the **newer** one first and choose **Replace current work** on a fresh page.
+2. Choose **Open draft…** and select the **earlier** file. Check that it belongs to the same project.
+3. Choose **Track changes since this draft**. Review the recap and choose **Copy changes**.
+
+For example, if a deadline moved from Friday to Monday, the recap shows Friday → Monday. The separate **Full replacement** preview shows the reverse because it describes what loading the earlier file would do.
+
+The recap keeps updating as you edit. Starting it leaves the checklist, owner filter and unsaved changes in place. The same [project matching rules](#add-checks-from-a-teammates-draft) apply as when adding confirmations. Changing the client, project name or agency pauses the comparison until they match again. If a recap is already running, copy and stop it first.
+
+### Compare two saved drafts from the terminal
 
 Save a draft before the meeting and another afterward. Give the earlier file to `--before` and the later file to `--after`. Check that both belong to the same project. The command checks the project type and checklist wording, but it can't verify the client's identity or the order of the files.
 

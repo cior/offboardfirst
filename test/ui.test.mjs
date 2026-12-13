@@ -1287,6 +1287,60 @@ test('meeting recap matches CLI compare for swapped checks and private fields ac
   assert.equal(readFileSync(after,'utf8'),second);
   assert.equal(compare(before,before).stdout,'Handoff changes\nNo changes\n');
   assert.match(compare(after,before).stdout,/Cleared support contact[\s\S]*Added open items[\s\S]*None → 2028-03-01/);
+
+  // Recreate the same recap in a new session, with the latest file open first.
+  const next = page(t);
+  await openDraft(next,second);
+  next.get('#draft-replace').click();
+  next.filterWork('Owner · Design');
+  const markdown = next.get('#markdown').textContent;
+  await openDraft(next,first);
+  next.get('#draft-track').click();
+  assert.equal(next.get('#draft-review').hidden,true);
+  assert.equal(next.get('#meeting').open,true);
+  assert.equal(next.get('#meeting-report').textContent,expected.trimEnd());
+  assert.equal(next.get('#markdown').textContent,markdown);
+  assert.equal(next.get('#work-owner').value,'owner:Design');
+  assertUnsaved(next,false);
+  next.get('#copy-changes').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(next.w.getSelection().toString(),expected.trimEnd());
+});
+
+test('an earlier draft can track unsaved edits but pauses when the project no longer matches', async t => {
+  const editor = page(t);
+  const {get,fill,enter,w} = editor;
+  const files = captureDownloads(w);
+  fill();
+  get('#draft-save').click();
+  const first = await files[0].text;
+  enter('action','Private reminder');
+  await openDraft(editor,first);
+  assert.equal(get('#draft-additions').hidden,true);
+  assert.equal(get('#draft-recap').hidden,false);
+  get('#draft-track').click();
+  const report = get('#meeting-report'), copy = get('#copy-changes');
+  assert.match(report.textContent,/Added open items/);
+  assert.doesNotMatch(report.textContent,/Private reminder/);
+  assertUnsaved(editor,true);
+  get('#groups input').click();
+  get('#draft-save').click();
+  assertUnsaved(editor,false);
+  assert.match(report.textContent,/1 newly confirmed/);
+  enter('project','Another project');
+  assert.equal(report.textContent,'');
+  assert.equal(copy.disabled,true);
+  assert.match(get('#meeting-status').textContent,/Restore the matching/);
+  enter('project','Site refresh');
+  assert.equal(copy.disabled,false);
+  assert.match(report.textContent,/1 newly confirmed/);
+  enter('action','');
+  get('#groups input').click();
+  assert.equal(report.textContent,'Handoff changes\nNo changes');
+  assertUnsaved(editor,true);
+  get('#clear').click();
+  assert.equal(report.textContent,'');
+  assert.equal(get('#meeting-start').hidden,false);
 });
 
 test('meeting recap reflects reversals, blocks invalid dates and supports manual copy', async t => {
@@ -1466,6 +1520,7 @@ test('adding selected confirmations preserves local work and refreshes the recap
   other.sections[1].due = '';
   get('#meeting-start').click();
   await openDraft(p,JSON.stringify(other));
+  assert.equal(get('#draft-track').disabled,true);
   assert.equal(get('#draft-additions').hidden,false);
   assert.match(get('#draft-additions-title').textContent,/3 available/);
   assert.doesNotMatch(get('#draft-choices').textContent,/Other|Support desk|Keep this note/);
@@ -1512,6 +1567,7 @@ test('adding confirmations requires matching project details and checklist type'
     other.details[name] = value;
     if (!value.trim()) enter(name,value);
     await openDraft(p,JSON.stringify(other));
+    assert.equal(get('#draft-recap').hidden,true);
     assert.equal(get('#draft-additions').hidden,true);
     assert.equal(get('#draft-choices input'),null);
     assert.equal(get('#draft-match').hidden,false);
@@ -1520,6 +1576,7 @@ test('adding confirmations requires matching project details and checklist type'
   fill();
   enter('preset','webapp');
   await openDraft(p,text);
+  assert.equal(get('#draft-recap').hidden,true);
   assert.equal(get('#draft-additions').hidden,true);
   assert.equal(get('#draft-choices input'),null);
   assert.equal(get('#draft-add').disabled,true);
@@ -1541,7 +1598,9 @@ test('selections are discarded on cancel, edits or new files and never change ch
     assert.equal(choice.checked,false);
     choice.click();
     assert.equal(get('#draft-add').disabled,false);
+    assert.equal(get('#draft-track').disabled,true);
     choice.click();
+    assert.equal(get('#draft-track').disabled,false);
     assert.equal(get('#draft-replace').disabled,false);
     choice.click();
     await interrupt();

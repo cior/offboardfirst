@@ -488,6 +488,10 @@ export function buildUi() {
 <div id="draft-status" role="status"></div>
 <div id="draft-review" hidden>
 <p id="draft-summary"></p>
+<div id="draft-recap" hidden>
+<small id="draft-recap-hint"></small>
+<div class="actions"><button id="draft-track" aria-describedby="draft-recap-hint" disabled>Track changes since this draft</button></div>
+</div>
 <small id="draft-match" hidden></small>
 <details id="draft-additions" hidden>
 <summary id="draft-additions-title">Add confirmations only</summary>
@@ -535,7 +539,8 @@ export function buildUi() {
 </details>
 <details id="meeting">
 <summary id="meeting-summary">Track changes during a meeting</summary>
-<small>Start before editing. The recap compares all sections with that starting point. It includes task wording and dates but leaves out names and notes.</small>
+<small id="meeting-hint">Start before editing or use Open draft… to track changes since an earlier draft.</small>
+<small>The recap covers all sections. It includes task wording and dates but leaves out names and notes.</small>
 <small>Copy before stopping, changing type, replacing your work, resetting or closing the page. These clear the recap.</small>
 <pre id="meeting-report" hidden></pre>
 <div class="actions">
