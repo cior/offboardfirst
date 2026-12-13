@@ -57,13 +57,20 @@ The comparison covers all sections, even when filtered. If the project type chan
 
 Drafts must fit within 1 MiB and match the checklist wording in the page. If the checklist changes, open the draft with the original offline page. Keep that HTML file alongside the draft.
 
-### Add checks from a teammate’s draft
+### Add checks and follow-ups from a teammate’s draft
 
-Suppose you confirmed the file transfer while a teammate confirmed billing in a separate copy. With your work open, choose **Open draft…** and select their file. Verify that it belongs to the same project. Expand **Add confirmations only**, select the billing checks you can confirm and choose the button showing how many checks to add. Save a new draft to keep the result.
+Suppose you confirmed the file transfer and recorded a billing owner. A teammate confirmed billing in a separate copy and added a renewal date. You can take their check and date while keeping your owner.
 
-The list shows only tasks checked in their draft and still unchecked in yours. Nothing starts selected. Your existing checks, details, owners, dates and open items stay in place. An active meeting recap records the added checks. To replace the whole draft instead, clear your selection first.
+1. With your work open, choose **Open draft…** and select their file. Verify that it belongs to the same project.
+2. Expand **Add confirmations** and select the billing check. This list shows only tasks checked in their draft and still unchecked in yours.
+3. Expand **Fill blank follow-ups (private)** and select the renewal date. This preview shows the actual values, including names and notes. Review it privately.
+4. Check the counts on the **Add** button and choose it to apply your selection. Save a new draft to keep the result.
 
-This option appears only when there are checks to add and both drafts have the same project type, client, project name and agency. Client and project names are required. Both agency fields can be blank. Names are case-sensitive and ignore spaces at either end. Matching names alone cannot verify that the files belong together.
+You can use either list on its own. Each appears only when it has something to offer. Nothing starts selected. Your existing checks, project details and filled fields stay in place. An active meeting recap records the changes. Clear your selection to enable full replacement again.
+
+The follow-up list offers an owner, due date or open items only where your corresponding field is blank. Spaces alone count as blank. Adding open items reopens a completed section without unchecking any tasks. Imported owners and notes appear in the full handoff and printable handout. If the combined draft would exceed 1 MiB, choose fewer fields and try again.
+
+Both drafts need the same project type, client, project name and agency. Client and project names are required. Both agency fields can be blank. Names are case-sensitive and ignore spaces at either end. Matching names alone cannot verify that the files belong together.
 
 ### Export a saved draft to Markdown
 
@@ -143,7 +150,7 @@ The agenda, calendar and warning update together. For example, if only drafts 1 
 
 In the CLI, leave out the older file’s `--draft` argument. The warning goes to standard error and stays out of copied agendas and calendar files.
 
-The check uses the same matching rules as **Add confirmations only**. It requires a client and project name and compares the project type, client, project and agency. It checks included drafts before applying the agenda filter. Matching names can also belong to distinct projects, so the tool never drops a draft automatically.
+The check uses the same matching rules as **Add confirmations**. It requires a client and project name and compares the project type, client, project and agency. It checks included drafts before applying the agenda filter. Matching names can also belong to distinct projects, so the tool never drops a draft automatically.
 
 ### Focus the meeting on deadlines or missing assignments
 
@@ -227,7 +234,7 @@ If you forgot to start tracking before a meeting, you can still get a recap from
 
 For example, if a deadline moved from Friday to Monday, the recap shows Friday → Monday. The separate **Full replacement** preview shows the reverse because it describes what loading the earlier file would do.
 
-The recap keeps updating as you edit. Starting it leaves the checklist, owner filter and unsaved changes in place. The same [project matching rules](#add-checks-from-a-teammates-draft) apply as when adding confirmations. Changing the client, project name or agency pauses the comparison until they match again. If a recap is already running, copy and stop it first.
+The recap keeps updating as you edit. Starting it leaves the checklist, owner filter and unsaved changes in place. The same [project matching rules](#add-checks-and-follow-ups-from-a-teammates-draft) apply as when adding confirmations. Changing the client, project name or agency pauses the comparison until they match again. If a recap is already running, copy and stop it first.
 
 ### Compare two saved drafts from the terminal
 

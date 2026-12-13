@@ -13,6 +13,12 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const changes = byId('draft-changes') as HTMLDetailsElement;
   const list = byId('draft-list');
   const replace = byId('draft-replace') as HTMLButtonElement;
+  const options = byId('draft-options');
+  const followUps = byId('draft-follow-ups') as HTMLDetailsElement;
+  const fieldChoices = byId('draft-fields');
+  const followLabels = {owner:'Owner', due:'Due date', action:'Open items'};
+  type FollowField = keyof typeof followLabels;
+  const proposed: {box: HTMLInputElement; index: number; name: FollowField}[] = [];
   const additions = byId('draft-additions') as HTMLDetailsElement;
   const match = byId('draft-match');
   const choices = byId('draft-choices');
@@ -72,7 +78,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   function updateTrackingOption() {
     if (recap.hidden) return;
     const blocked = baseline ? 'Copy and stop the current recap before starting another.' :
-      choices.querySelector(':checked') ? 'Clear the selected checks to start a recap.' : '';
+      options.querySelector(':checked') ? 'Clear the selection to start a recap.' : '';
     track.disabled = Boolean(blocked);
     byId('draft-recap-hint').textContent = blocked ||
       'If this is an earlier draft of the same project, use it as the starting point for a recap. Your current work stays in place.';
@@ -133,34 +139,51 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   };
   form.addEventListener('reset', stopMeeting);
 
+  function choiceGroup(title: string) {
+    const group = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = title;
+    group.append(legend);
+    return group;
+  }
+  function offer(group: HTMLElement, value: string, text: string) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.autocomplete = 'off';
+    box.value = value;
+    label.append(box,text);
+    group.append(label);
+    return box;
+  }
   function offerAlternatives(current: Draft, draft: Draft, count: number) {
     if (!kit.sameProject(current,draft)) {
       match.hidden = false;
-      match.textContent = 'To track changes or add checks, both drafts need the same project type, client and project name. Names and agency must match, including case.';
+      match.textContent = 'To track changes or add selected entries, both drafts need the same project type, client and project name. Names and agency must match, including case.';
       return;
     }
     recap.hidden = false;
     updateTrackingOption();
-    if (!count) return;
-    additions.hidden = false;
-    byId('draft-additions-title').textContent = `Add confirmations only (${count} available)`;
-    draft.sections.forEach(({title,items},i) => {
-      const group = document.createElement('fieldset');
-      const legend = document.createElement('legend');
-      legend.textContent = title;
-      group.append(legend);
-      items.forEach(({text,checked},j) => {
-        if (!checked || current.sections[i]!.items[j]!.checked) return;
-        const label = document.createElement('label');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.autocomplete = 'off';
-        box.value = `${i}-${j}`;
-        label.append(box,text);
-        group.append(label);
+    draft.sections.forEach((section,index) => {
+      const local = current.sections[index]!;
+      const checks = choiceGroup(section.title);
+      section.items.forEach(({text,checked},j) => {
+        if (checked && !local.items[j]!.checked) offer(checks,`${index}-${j}`,text);
       });
-      if (group.childElementCount > 1) choices.append(group);
+      if (checks.childElementCount > 1) choices.append(checks);
+      const blanks = choiceGroup(section.title);
+      for (const name of Object.keys(followLabels) as FollowField[]) {
+        if (local[name].trim() || !section[name].trim()) continue;
+        const box = offer(blanks,`${index}-${name}`,`${followLabels[name]}: ${section[name]}`);
+        proposed.push({box,index,name});
+      }
+      if (blanks.childElementCount > 1) fieldChoices.append(blanks);
     });
+    additions.hidden = !count;
+    followUps.hidden = !proposed.length;
+    options.hidden = !count && !proposed.length;
+    byId('draft-additions-title').textContent = `Add confirmations (${count} available)`;
+    byId('draft-follow-ups-title').textContent = `Fill blank follow-ups (private, ${proposed.length} available)`;
   }
 
   function compareDraft(draft: Draft) {
@@ -200,19 +223,22 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     review.hidden = true;
     recap.hidden = track.disabled = true;
     replace.disabled = true;
-    additions.open = false;
+    additions.open = followUps.open = false;
+    options.hidden = followUps.hidden = true;
+    proposed.length = 0;
+    fieldChoices.replaceChildren();
     additions.hidden = match.hidden = add.disabled = true;
     choices.replaceChildren();
-    add.textContent = 'Add selected checks';
+    add.textContent = 'Add selection';
     byId('draft-summary').textContent = '';
     impact.textContent = '';
     changes.open = false;
     list.replaceChildren();
     status.textContent = message;
   }
-  // Selecting proposed checks is local to the review until the user applies them.
+  // Selecting proposed entries is local to the review until the user applies them.
   for (const event of ['input','change']) {
-    choices.addEventListener(event, e => e.stopPropagation());
+    options.addEventListener(event, e => e.stopPropagation());
     byId('editor').addEventListener(event, e => { if (e.target !== picker) clearReview(); });
   }
   form.addEventListener('reset', () => clearReview());
@@ -279,24 +305,52 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     clearReview('Cancelled. Current work is unchanged.');
     byId('draft-open').focus();
   };
-  choices.onchange = () => {
-    const count = choices.querySelectorAll(':checked').length;
-    add.disabled = !count;
-    add.textContent = count ? `Add ${count} selected check${count === 1 ? '' : 's'}` : 'Add selected checks';
-    replace.disabled = count > 0;
+  function selection() {
+    const checks = new Set(boxes(choices).filter(box => box.checked).map(box => box.value));
+    const blanks = proposed.filter(({box}) => box.checked);
+    const describe = (n: number, noun: string) => n ? `${n} selected ${noun}${n === 1 ? '' : 's'}` : '';
+    const label = [describe(checks.size,'check'),describe(blanks.length,'field')].filter(Boolean).join(' and ');
+    return {checks,blanks,label};
+  }
+  options.onchange = () => {
+    const {label} = selection();
+    add.disabled = !label;
+    add.textContent = label ? `Add ${label}` : 'Add selection';
+    replace.disabled = Boolean(label);
     updateTrackingOption();
-    status.textContent = count ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
+    status.textContent = label ? 'Clear the selection to enable full replacement.' : 'Review the draft before applying changes.';
   };
   add.onclick = () => {
-    if (!pending || !kit.sameProject(snapshot(),pending)) return;
-    const selected = new Set(boxes(choices).filter(box => box.checked).map(box => box.value));
-    if (!selected.size) return;
-    for (const box of boxes(panel)) {
-      if (selected.has(box.value)) box.checked = true;
+    const current = snapshot();
+    if (!pending || !kit.sameProject(current,pending)) return;
+    const {checks,blanks,label} = selection();
+    if (!label) return;
+    // Check the complete selection before writing anything to the form.
+    for (const {index,name} of blanks) {
+      const input = followUp(panel.children[index]!,name);
+      if (input.value.trim() || !input.validity.valid) {
+        clearReview('A field changed. Open the draft again to review it.');
+        refresh();
+        return;
+      }
+      current.sections[index]![name] = pending.sections[index]![name];
     }
+    if (blanks.length) {
+      current.sections.forEach(({items},i) => items.forEach((item,j) => {
+        if (checks.has(`${i}-${j}`)) item.checked = true;
+      }));
+      if (new Blob([JSON.stringify(current,null,2)]).size > limit) {
+        status.textContent = 'This selection would exceed 1 MiB. Choose fewer fields or shorten your entries.';
+        return;
+      }
+    }
+    for (const box of boxes(panel)) {
+      if (checks.has(box.value)) box.checked = true;
+    }
+    for (const {index,name} of blanks) followUp(panel.children[index]!,name).value = current.sections[index]![name];
     clearReview();
     refresh();
-    status.textContent = `Added ${selected.size} check${selected.size === 1 ? '' : 's'}. Save a draft to keep your changes.`;
+    status.textContent = `Added ${label}. Save a draft to keep your changes.`;
     byId('draft-open').focus();
   };
   replace.onclick = () => {

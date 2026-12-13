@@ -1604,13 +1604,162 @@ test('adding selected confirmations preserves local work and refreshes the recap
   assert.equal(get('#draft-match').hidden,true);
 });
 
-test('adding confirmations requires matching project details and checklist type', async t => {
+test('review fills only selected blanks alongside checks and updates the calendar and private recap', async t => {
+  const p = page(t);
+  const {get,w,fill,enter,filterWork} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('action','Keep local notes');
+  enter('due','2028-03-01',1);
+  enter('owner','   ',1);
+  for (const box of w.document.querySelectorAll('#groups section:first-child input[type=checkbox]')) box.click();
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  const local = JSON.parse(await files[0].text);
+  const other = structuredClone(local);
+  other.details.contact = 'Different contact';
+  Object.assign(other.sections[0],{owner:'Other team',action:'Other note',due:'2028-02-29'});
+  Object.assign(other.sections[1],{owner:'Finance',action:'Send <b>receipt</b>',due:'2028-03-02'});
+  other.sections[1].items[0].checked = true;
+  other.sections[2].owner = 'Skip team';
+  other.sections[3].action = '  ';
+  get('#meeting-start').click();
+  await openDraft(p,JSON.stringify(other));
+  assert.equal(get('#draft-follow-ups').hidden,false);
+  assert.equal(get('#draft-follow-ups').open,false);
+  assert.match(get('#draft-follow-ups-title').textContent,/private, 4 available/);
+  assert.doesNotMatch(get('#draft-fields').textContent,/Other|2028-03-02|Different contact/);
+  assert.match(get('#draft-fields').textContent,/Send <b>receipt<\/b>/);
+  assert.equal(get('#draft-fields b'),null);
+  get('#draft-follow-ups summary').click();
+  const fields = [...w.document.querySelectorAll('#draft-fields input')];
+  assert.deepEqual(fields.map(box => box.value),['0-due','1-owner','1-action','2-owner']);
+  assert.ok(fields.every(box => !box.checked));
+  for (const box of fields.slice(0,3)) box.click();
+  get('#draft-choices input').click();
+  assert.equal(get('#draft-add').textContent,'Add 1 selected check and 3 selected fields');
+  assertUnsaved(p,false);
+  assert.equal(get('#progress').value,3);
+  get('#draft-add').click();
+  assertUnsaved(p,true);
+  assert.equal(get('#draft-fields').childElementCount,0);
+  assert.equal(get('#progress').value,4);
+  assert.equal(get('#work-owner').value,'owner:Design');
+  assert.match(get('#dates').textContent,/2028-02-29/);
+  assert.match(get('#meeting-report').textContent,/Added owner[\s\S]*Added open items/);
+  for (const id of ['meeting-report','update','draft-status']) {
+    assert.doesNotMatch(get('#'+id).textContent,/Finance|receipt|Skip team/);
+  }
+  get('#draft-save').click();
+  local.sections[0].due = '2028-02-29';
+  local.sections[1].owner = 'Finance';
+  local.sections[1].action = 'Send <b>receipt</b>';
+  local.sections[1].items[0].checked = true;
+  assert.deepEqual(JSON.parse(await files[1].text),local);
+});
+
+test('follow-ups alone can reopen completed work and are discarded on cancellation or edits', async t => {
+  const p = page(t);
+  const {get,w,fill,enter} = p;
+  const files = captureDownloads(w);
+  fill();
+  for (const box of w.document.querySelectorAll('#groups input[type=checkbox]')) box.click();
+  enter('due','2028-03-01');
+  enter('action','Send logo');
+  get('#draft-save').click();
+  const text = await files[0].text;
+  enter('action','');
+  for (const interrupt of [() => get('#draft-cancel').click(), () => enter('contact','Desk')]) {
+    await openDraft(p,text);
+    assert.equal(get('#draft-additions').hidden,true);
+    assert.equal(get('#draft-options').hidden,false);
+    assert.equal(get('#draft-follow-ups').open,false);
+    get('#draft-follow-ups summary').click();
+    const choice = get('#draft-fields input');
+    choice.click();
+    assert.equal(get('#draft-replace').disabled,true);
+    assert.equal(get('#draft-track').disabled,true);
+    choice.click();
+    assert.equal(get('#draft-track').disabled,false);
+    assert.equal(get('#draft-replace').disabled,false);
+    choice.click();
+    interrupt();
+    assert.equal(get('#draft-fields').textContent,'');
+    assert.equal(get('#draft-add').disabled,true);
+    assert.equal(get('[name=action]').value,'');
+  }
+  await openDraft(p,text);
+  get('#draft-fields input').click();
+  get('#draft-add').click();
+  assert.equal(get('#progress').value,12);
+  assert.match(get('#work').textContent,/Send logo/);
+  assert.match(get('#dates').textContent,/2028-03-01/);
+  await openDraft(p,text);
+  assert.equal(get('#draft-options').hidden,true);
+});
+
+test('a field populated during review blocks the whole selection, even without an input event', async t => {
+  const p = page(t);
+  const {get,w,fill,enter} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('due','2028-02-29');
+  get('#draft-save').click();
+  enter('owner','');
+  enter('due','10000-01-01');
+  await openDraft(p,await files[0].text);
+  assert.equal(get('#draft-fields [value="0-due"]'),null);
+  enter('due','');
+  await openDraft(p,await files[0].text);
+  get('#draft-fields [value="0-owner"]').click();
+  get('#draft-fields [value="0-due"]').click();
+  get('[name=due]').value = '2028-03-01';
+  get('#draft-add').click();
+  assert.match(get('#draft-status').textContent,/field changed/);
+  assert.equal(get('[name=owner]').value,'');
+  assert.equal(get('[name=due]').value,'2028-03-01');
+  assert.equal(get('#draft-review').hidden,true);
+});
+
+test('an oversized selection applies nothing and can be narrowed without reloading', async t => {
+  const p = page(t);
+  const {get,w,fill,enter} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('contact','x'.repeat(550000));
+  get('#draft-save').click();
+  const other = JSON.parse(await files[0].text);
+  other.details.contact = '';
+  other.sections[0].action = 'é'.repeat(260000);
+  other.sections[0].owner = 'Design';
+  other.sections[0].items[0].checked = true;
+  await openDraft(p,JSON.stringify(other));
+  get('#draft-choices input').click();
+  get('#draft-fields [value="0-owner"]').click();
+  get('#draft-fields [value="0-action"]').click();
+  get('#draft-add').click();
+  assert.match(get('#draft-status').textContent,/exceed 1 MiB/);
+  assert.equal(get('#progress').value,0);
+  assert.equal(get('[name=owner]').value,'');
+  assertUnsaved(p,false);
+  get('#draft-fields [value="0-action"]').click();
+  get('#draft-add').click();
+  assert.equal(get('#progress').value,1);
+  assert.equal(get('[name=owner]').value,'Design');
+  assert.equal(get('[name=action]').value,'');
+});
+
+test('adding checks or follow-ups requires matching project details and checklist type', async t => {
   const p = page(t);
   const {get,fill,enter,w} = p;
   const files = captureDownloads(w);
   fill();
   get('#groups input').click();
+  enter('owner','Design');
   get('#draft-save').click();
+  enter('owner','');
   const text = await files[0].text;
   get('#groups input').click();
   for (const [name,value] of [['client','Other'],['project','site refresh'],['agency','Other'],['project','  '],['client','']]) {
@@ -1623,6 +1772,8 @@ test('adding confirmations requires matching project details and checklist type'
     assert.equal(get('#draft-additions').hidden,true);
     assert.equal(get('#draft-choices input'),null);
     assert.equal(get('#draft-match').hidden,false);
+    assert.equal(get('#draft-fields input'),null);
+    assert.equal(get('#draft-options').hidden,true);
     assert.equal(get('#draft-replace').disabled,false);
   }
   fill();
@@ -1632,6 +1783,7 @@ test('adding confirmations requires matching project details and checklist type'
   assert.equal(get('#draft-additions').hidden,true);
   assert.equal(get('#draft-choices input'),null);
   assert.equal(get('#draft-add').disabled,true);
+  assert.equal(get('#draft-fields input'),null);
   assert.equal(get('#progress').value,0);
 });
 

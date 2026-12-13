@@ -495,12 +495,19 @@ export function buildUi() {
 <div class="actions"><button id="draft-track" aria-describedby="draft-recap-hint" disabled>Track changes since this draft</button></div>
 </div>
 <small id="draft-match" hidden></small>
+<div id="draft-options" hidden>
 <details id="draft-additions" hidden>
-<summary id="draft-additions-title">Add confirmations only</summary>
-<small>Check that this is the same project. Select the tasks you can confirm. Your existing checks, project details and follow-ups stay as they are.</small>
+<summary id="draft-additions-title">Add confirmations</summary>
+<small>Check that this is the same project. Select the tasks you can confirm. Your existing checks stay confirmed.</small>
 <div id="draft-choices"></div>
-<button id="draft-add" disabled>Add selected checks</button>
 </details>
+<details id="draft-follow-ups" hidden>
+<summary id="draft-follow-ups-title">Fill blank follow-ups (private)</summary>
+<small>Check that this is the same project. Select values to fill empty fields. Adding open items can reopen a section. Owners and notes appear in the full handoff.</small>
+<div id="draft-fields"></div>
+</details>
+<button id="draft-add" disabled>Add selection</button>
+</div>
 <p id="draft-full">Full replacement</p>
 <p id="draft-impact" aria-live="polite"></p>
 <details id="draft-changes">
