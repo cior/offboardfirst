@@ -86,6 +86,10 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   reject(/Duplicate option/,'--unassigned','--out',out,'--unassigned');
   reject(/Duplicate option/,'--omit-owners-and-notes','--out',out,'--omit-owners-and-notes');
   reject(/either --due-by or --undated/,'--undated','--due-by','2028-02-29','--out',out);
+  reject(/either --due-from or --undated/,'--undated','--due-from','2028-02-29','--out',out);
+  reject(/--due-from must be on or before --due-by/,'--due-from','2028-03-01','--due-by','2028-02-29','--out',out);
+  reject(/Missing value/,'--due-from','--out',out);
+  reject(/Duplicate option/,'--due-from','2028-02-29','--due-from','2028-03-01','--out',out);
   reject(/Duplicate option/,'--undated','--out',out,'--undated');
   reject(/No open work/,'--since',path,'--out',out);
   reject(/--include-reassigned requires --since/,'--include-reassigned','--out',out);
@@ -99,7 +103,9 @@ test('work rejects ambiguous filters, empty results and invalid drafts without e
   reject(/Missing value/,'--due-by','--out',out);
   for (const date of ['2027-02-29','2028-2-1','Private']) {
     reject(/--due-by YYYY-MM-DD/,'--due-by',date,'--out',out);
+    reject(/--due-from YYYY-MM-DD/,'--due-from',date,'--out',out);
   }
+  reject(/No open work/,'--out',out,'--due-from','2028-02-29');
   reject(/No open work/,'--out',out,'--due-by','2028-02-29');
   reject(/No open work/,'--out',out,'--owner','Other team','--omit-owners-and-notes');
   reject(/Missing value/,'--out',out,'--owner','  ');

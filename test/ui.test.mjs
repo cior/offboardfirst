@@ -576,7 +576,8 @@ test('switching types and resetting discard all follow-up fields and work filter
     enter('due','2027-02-01');
     enter('action','Verify renewal');
     get('#work-format').value = 'markdown';
-    get('#work-deadline').value = 'by';
+    get('#work-deadline').value = 'range';
+    get('#work-due-from').value = '2027-01-30';
     get('#work-due-by').value = '2027-02-01';
     filterWork('Owner · Project lead');
     assert.match(get('#markdown').textContent,/Verify renewal/);
@@ -585,6 +586,7 @@ test('switching types and resetting discard all follow-up fields and work filter
     assert.equal(get('#named-owners').children.length,0);
     assert.equal(get('#work-owner').selectedOptions[0].text,'All sections');
     assert.equal(get('#work-deadline').value,'all');
+    assert.equal(get('#work-due-from').value,'');
     assert.equal(get('#work-due-by').value,'');
     assert.equal(get('#work-format').value,'text');
     assert.doesNotMatch(get('#work').textContent,/Project lead|2027-02-01|Verify renewal/);
@@ -1349,6 +1351,53 @@ test('the work cutoff includes earlier and same-day tasks and never widens an in
   assert.match(get('#work-empty').textContent,/Choose who to include/);
 });
 
+test('open work includes both date limits, blocks incomplete ranges and ignores hidden limits', async t => {
+  const {get,enter,w} = page(t);
+  const files = captureDownloads(w);
+  for (const [i,date] of ['2028-02-28','2028-02-29','2028-03-01','2028-03-02'].entries()) enter('due',date,i);
+  const calendar = get('#dates').textContent;
+  const change = (id,value) => {
+    get(id).value = value;
+    get(id).dispatchEvent(new w.Event('input',{bubbles:true}));
+  };
+  const work = get('#work'), copy = get('[data-copy=work]'), print = get('#print-work');
+  function blocked(reason) {
+    assert.match(get('#work-empty').textContent,reason);
+    assert.equal(work.textContent,'');
+    assert.equal(copy.disabled,true);
+    assert.equal(print.disabled,true);
+  }
+  assert.equal(get('#work-start').hidden,true);
+  change('#work-deadline','range');
+  assert.equal(get('#work-start').hidden,false);
+  change('#work-due-from','2028-02-29');
+  blocked(/both dates/);
+  change('#work-due-by','2028-02-28');
+  blocked(/on or after/);
+  change('#work-due-by','2028-03-01');
+  assert.equal(copy.disabled,false);
+  assert.match(work.textContent,/DNS[\s\S]*Agency access/);
+  assert.doesNotMatch(work.textContent,/Repository|Post-launch/);
+  print.click();
+  const sheet = await files[0].text;
+  assert.match(sheet,/2028-02-29[\s\S]*2028-03-01/);
+  assert.doesNotMatch(sheet,/2028-02-28|2028-03-02/);
+  change('#work-due-from','');
+  blocked(/both dates/);
+  change('#work-due-from','2028-03-01');
+  assert.match(work.textContent,/Agency access/);
+  assert.doesNotMatch(work.textContent,/DNS|Post-launch/);
+  change('#work-deadline','from');
+  assert.equal(get('#work-cutoff').hidden,true);
+  assert.match(work.textContent,/Agency access[\s\S]*Post-launch/);
+  assert.doesNotMatch(work.textContent,/Repository|DNS/);
+  change('#work-deadline','by');
+  assert.equal(get('#work-start').hidden,true);
+  assert.match(work.textContent,/Repository[\s\S]*DNS[\s\S]*Agency access/);
+  assert.doesNotMatch(work.textContent,/Post-launch/);
+  assert.equal(get('#dates').textContent,calendar);
+});
+
 test('the recap filter never falls back to older work when tracking stops or edits are undone', t => {
   const {get,enter,w} = page(t);
   const work = get('#work'), copy = get('[data-copy=work]');
@@ -1575,8 +1624,17 @@ test('CLI work matches offline previews for all, named and unassigned sections',
   const due = exportWork('due.md','--owner','Design team','--due-by','2028-02-29','--format','markdown','--omit-owners-and-notes');
   assert.match(due,/2028-02-29[\s\S]*Review open items privately/);
   assert.doesNotMatch(due,/Design team|logo|DNS|Agency access|Post-launch/);
-  get('#work-deadline').value = 'undated';
+  get('#work-deadline').value = 'range';
+  get('#work-due-from').value = '2028-02-29';
+  filterWork('All sections');
+  assert.equal(exportWork('day.md','--due-from','2028-02-29','--due-by','2028-02-29',
+    '--format','markdown','--omit-owners-and-notes'),due);
+  get('#work-deadline').value = 'from';
   get('#work-format').value = 'text';
+  filterWork('Owner · Design team');
+  assert.equal(exportWork('later.txt','--due-from','2028-02-29','--owner','Design team','--omit-owners-and-notes'),
+    'Repository & asset transfer\n- Review open items privately\nDue: 2028-02-29\n');
+  get('#work-deadline').value = 'undated';
   get('#work-omit').click();
   filterWork('Unassigned sections');
   const undated = exportWork('undated.txt','--unassigned','--undated');

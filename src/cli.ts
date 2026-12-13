@@ -8,7 +8,8 @@ const help = `offboardfirst — offline project handoffs
   offboardfirst ui --out handoff.html
   offboardfirst status --draft FILE [--as-of YYYY-MM-DD] [--out FILE]
   offboardfirst work --draft FILE [--since EARLIER_FILE [--include-reassigned]]
-    [--owner NAME | --unassigned] [--due-by YYYY-MM-DD | --undated]
+    [--owner NAME | --unassigned]
+    [--undated | [--due-from YYYY-MM-DD] [--due-by YYYY-MM-DD]]
     [--omit-owners-and-notes] [--format text|markdown|html] --out FILE
   offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
@@ -41,7 +42,8 @@ Work saves all open tasks and follow-ups as plain text by default.
 Use --since with an earlier draft of the same project for reopened checks and new or revised open items only.
 Add --include-reassigned to include all open work where the owner was added, changed or cleared.
 Use --owner for an exact case-sensitive match or --unassigned for sections without an owner.
-Use --due-by YYYY-MM-DD for deadlines on or before that day or --undated for sections without a date.
+Use --due-from and --due-by together or separately for inclusive deadline limits (YYYY-MM-DD).
+Use --undated alone as the deadline filter for sections without a date.
 Use --format markdown for a ticket checklist or --format html for a printable list of the selected work.
 Use --omit-owners-and-notes to keep tasks and dates with a reminder for each section with notes.
 Handout saves a printable HTML checklist without the cover message.
@@ -51,7 +53,7 @@ Output files must be new.`;
 const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
-  work: ['draft', 'since', 'include-reassigned', 'owner', 'unassigned', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
+  work: ['draft', 'since', 'include-reassigned', 'owner', 'unassigned', 'due-from', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
   agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   compare: ['before', 'after', 'calendar-changes', 'out'],
@@ -167,9 +169,12 @@ function main([command, ...args]: string[]) {
     if (format !== 'text' && format !== 'markdown' && format !== 'html') {
       throw new Error('Choose --format text, markdown or html.');
     }
-    const dueBy = flags.get('due-by');
+    const dueFrom = flags.get('due-from'), dueBy = flags.get('due-by');
+    if (dueFrom && flags.has('undated')) throw new Error('Choose either --due-from or --undated.');
     if (dueBy && flags.has('undated')) throw new Error('Choose either --due-by or --undated.');
+    if (dueFrom && !kit.validDate(dueFrom)) throw new Error('Use --due-from YYYY-MM-DD with a valid date.');
     if (dueBy && !kit.validDate(dueBy)) throw new Error('Use --due-by YYYY-MM-DD with a valid date.');
+    if (dueFrom && dueBy && dueFrom > dueBy) throw new Error('--due-from must be on or before --due-by.');
     const includeReassigned = flags.has('include-reassigned');
     if (includeReassigned && !flags.has('since')) throw new Error('--include-reassigned requires --since.');
     const draft = readDraft(required('draft'), kit);
@@ -177,7 +182,7 @@ function main([command, ...args]: string[]) {
     if (since) requireMatchingProject(draft,since);
     const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, {
       owner, format, since, includeReassigned, omitOwnersAndNotes: flags.has('omit-owners-and-notes'),
-      deadline: dueBy ? {dueBy} : flags.has('undated') ? 'undated' : undefined,
+      deadline: dueFrom || dueBy ? {dueFrom, dueBy} : flags.has('undated') ? 'undated' : undefined,
     });
     if (!work) throw new Error('No open work for this selection.');
     return output(format === 'html' ? work : work + '\n');

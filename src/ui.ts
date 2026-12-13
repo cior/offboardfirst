@@ -20,6 +20,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const work = byId('work');
   const workOwner = byId('work-owner') as HTMLSelectElement;
   const workDeadline = byId('work-deadline') as HTMLSelectElement;
+  const workDueFrom = byId('work-due-from') as HTMLInputElement;
   const workDueBy = byId('work-due-by') as HTMLInputElement;
   const workFormat = byId('work-format') as HTMLSelectElement;
   const workSince = byId('work-since') as HTMLInputElement;
@@ -257,6 +258,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
       clearUndo();
       workOwner.value = 'all';
       workDeadline.value = 'all';
+      workDueFrom.value = '';
       workDueBy.value = '';
       workFormat.value = 'text';
       workSince.checked = false;
@@ -324,20 +326,24 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const allOwners = workOwner.value === 'all';
     const owner = allOwners ? undefined : workOwner.value.slice('owner:'.length);
     const format = workFormat.value === 'markdown' ? 'markdown' : 'text';
-    const dueBy = workDeadline.value === 'by';
-    byId('work-cutoff').hidden = !dueBy;
-    const missingDate = dueBy && !kit.validDate(workDueBy.value);
-    const filtered = !allOwners || workDeadline.value !== 'all' || workSince.checked;
+    const mode = workDeadline.value;
+    const dueFrom = mode === 'from' || mode === 'range' ? workDueFrom.value : undefined;
+    const dueBy = mode === 'by' || mode === 'range' ? workDueBy.value : undefined;
+    byId('work-start').hidden = dueFrom === undefined;
+    byId('work-cutoff').hidden = dueBy === undefined;
+    const missingDate = (dueFrom !== undefined && !kit.validDate(dueFrom)) || (dueBy !== undefined && !kit.validDate(dueBy));
+    const reversed = dueFrom && dueBy && dueFrom > dueBy;
+    const filtered = !allOwners || mode !== 'all' || workSince.checked;
     const missingRecap = workSince.checked && !meetingBaseline;
     byId('work-reassigned-option').hidden = !workSince.checked;
     if (!workSince.checked) workReassigned.checked = false;
     function renderWork(format: 'text' | 'markdown' | 'html') {
-      if (!workOwner.value || missingDate || missingRecap) return '';
+      if (!workOwner.value || missingDate || reversed || missingRecap) return '';
       return kit.openWork(key, checked, followUps, {
         since: workSince.checked ? meetingBaseline : undefined,
         includeReassigned: workReassigned.checked,
         owner, format, omitOwnersAndNotes: omitOwnersAndNotes.checked,
-        deadline: dueBy ? {dueBy: workDueBy.value} : workDeadline.value === 'undated' ? 'undated' : undefined,
+        deadline: dueFrom || dueBy ? {dueFrom, dueBy} : mode === 'undated' ? 'undated' : undefined,
       });
     }
     const openWork = renderWork(format);
@@ -346,7 +352,9 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     printWork.disabled = copyWork.disabled = !openWork;
     workEmpty.hidden = Boolean(openWork);
     workEmpty.textContent = !workOwner.value ? 'The selected owner changed. Choose who to include before copying or printing.' :
+      missingDate && mode === 'range' ? 'Choose both dates before copying or printing.' :
       missingDate ? 'Choose a valid deadline before copying or printing.' :
+      reversed ? 'Choose an end date on or after the start date.' :
       missingRecap ? 'Start or resume a meeting recap above, or clear the recap filter before copying or printing.' :
       workReassigned.checked ? 'No new, revised, reopened or reassigned work for this selection.' :
       workSince.checked ? 'No reopened checks or new or revised open items for this selection.' :
@@ -660,8 +668,12 @@ export function buildUi() {
 <label>Filter by deadline<select id="work-deadline" autocomplete="off">
 <option value="all">All dates, including undated</option>
 <option value="by">Due on or before…</option>
+<option value="from">Due on or after…</option>
+<option value="range">Due between two dates…</option>
 <option value="undated">No due date</option>
 </select></label>
+<div id="work-start" hidden><label>Due from (inclusive)
+<input id="work-due-from" type="date" max="9999-12-31" autocomplete="off"></label></div>
 <div id="work-cutoff" hidden><label>Due by (inclusive)
 <input id="work-due-by" type="date" max="9999-12-31" autocomplete="off"></label></div>
 <label class="omit"><input type="checkbox" id="work-since" autocomplete="off" aria-describedby="work-since-hint">Limit open work to changes since the recap began</label>

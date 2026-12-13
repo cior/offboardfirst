@@ -363,6 +363,17 @@ node dist/cli.js work --draft handoff.json --owner "Design team" --due-by 2028-0
 node dist/cli.js work --draft handoff.json --unassigned --undated --out to-schedule.txt
 ```
 
+### Make a ticket for one week
+
+To leave earlier deadlines out of this week’s ticket, choose **Due between two dates…** under **Filter by deadline**. Set **Due from** to Monday and **Due by** to Friday. Both days count. For a single day, enter the same date twice. Copying and printing pause if either date is missing or the end comes first.
+
+Choose **Due on or after…** to include later weeks too. Both filters skip undated work and leave the full handoff and calendar unchanged.
+
+```sh
+node dist/cli.js work --draft handoff.json --owner Design --due-from 2028-02-28 --due-by 2028-03-03 --format markdown --out week.md
+node dist/cli.js work --draft handoff.json --due-from 2028-03-04 --out later.txt
+```
+
 ### Print one team’s open work
 
 Under **Review and copy open work**, choose a team and any deadline or meeting filters. Review the preview and choose **Download printable list**. Open `open-work.html` and print it or save it as a PDF. Each remaining task and follow-up has a box to tick on paper. **Copy format** affects only the clipboard.

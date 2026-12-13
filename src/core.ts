@@ -101,7 +101,7 @@ export function createKit() {
     return groups;
   }
   function openWork(key: Preset, checked: ReadonlySet<string>, followUps: readonly FollowUp[], options: {
-    owner?: string; deadline?: 'undated' | {dueBy: string}; since?: Draft; includeReassigned?: boolean;
+    owner?: string; deadline?: 'undated' | {dueFrom?: string; dueBy?: string}; since?: Draft; includeReassigned?: boolean;
     format?: 'text' | 'markdown' | 'html'; omitOwnersAndNotes?: boolean;
   } = {}) {
     const {owner: selectedOwner, deadline, format, omitOwnersAndNotes} = options;
@@ -110,7 +110,9 @@ export function createKit() {
       // An empty owner means unassigned. Only an omitted owner includes every team.
       if (selectedOwner !== undefined && (followUps[index]?.owner ?? '').trim() !== selectedOwner) return false;
       if (deadline === 'undated') return !due;
-      return !deadline || (validDate(due) && due <= deadline.dueBy);
+      if (!deadline) return true;
+      return validDate(due) && (deadline.dueFrom === undefined || due >= deadline.dueFrom) &&
+        (deadline.dueBy === undefined || due <= deadline.dueBy);
     }).map(group => {
       // Apply privacy choices after filtering, before rendering any format.
       if (!omitOwnersAndNotes) return group;
