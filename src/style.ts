@@ -86,6 +86,7 @@ input:checked+span { color:var(--sub); text-decoration:line-through }
 #agenda-status { margin-top:6px; font-size:14px }
 #hint { color:var(--sub); margin-top:10px }
 textarea { resize:vertical; min-height:250px; padding:18px; margin:16px 0; line-height:1.55 }
+#move-days-off { min-height:0; padding:10px; margin:6px 0 }
 .actions { justify-content:flex-start }
 #download { background:var(--teal); color:white }
 #download:enabled:hover { background:var(--ink) }

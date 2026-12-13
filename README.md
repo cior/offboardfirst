@@ -500,7 +500,11 @@ For example, suppose both the file transfer and a billing renewal are due Friday
 
 If the renewal is already due Monday and you leave it fixed, moving the transfer to Monday shows **New dates overlap fixed deadlines**. The preview lists each affected fixed section once. **Same owner** means the fixed section and at least one section moving to that day have the same nonblank owner. Names are case-sensitive and ignore spaces at either end. The warning omits names and notes. Choose a different date or apply the move if the overlap works for your team.
 
-Choose **Count weekdays only (Monday–Friday)** to keep the same number of weekdays between deadlines. In the example above, moving the transfer from Friday to Monday shifts support from Tuesday to Wednesday. Weekday holidays still count. Uncheck any Saturday or Sunday deadlines to leave them fixed and choose a weekday for the new date. Each new move starts in calendar days.
+Choose **Count weekdays only (Monday–Friday)** to keep the same number of working days between deadlines. In the example above, moving the transfer from Friday to Monday shifts support from Tuesday to Wednesday. Uncheck any Saturday or Sunday deadlines to leave them fixed and choose a weekday for the new date. Each new move starts in calendar days.
+
+If the office will be closed on Wednesday, enter that date under **Days off for this move**. Support now lands on Thursday. Enter dates as `YYYY-MM-DD`, separated by commas or new lines. The page skips listed days in both the original and proposed schedules. It ignores duplicates and weekends. Holidays count as working days unless you list them.
+
+Uncheck deadlines that already fall on a day off and pick a working day for the new deadline. Applying or canceling clears the list. Saved drafts include the resulting deadlines and omit the list of days off.
 
 If your selection changes the earliest date, pick the new date again. Each move starts with all open deadlines selected. Completed sections and blank dates stay as they were. A section with an open item still counts as open even if all its checks are confirmed.
 

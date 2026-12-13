@@ -1103,6 +1103,81 @@ test('weekday moves preserve spacing across weekends, update the calendar and un
   assert.deepEqual(dates(),original);
 });
 
+function setDaysOff({get,w}, dates) {
+  const field = get('#move-days-off');
+  field.value = dates;
+  field.dispatchEvent(new w.Event('input',{bubbles:true}));
+}
+
+test('days off preserve working gaps, including closures around a weekend and a fixed overlap', async t => {
+  const editor = page(t);
+  const {get,enter,w} = editor;
+  const files = captureDownloads(w);
+  const original = ['2028-03-10','2028-03-15','2028-03-22',''];
+  original.forEach((date,i) => enter('due',date,i));
+  const dates = () => [...w.document.querySelectorAll('[name=due]')].map(input => input.value);
+  proposeMove(editor,'2028-03-16');
+  get('#move-choices input[value="2"]').click();
+  assert.equal(get('#days-off-options').hidden,true);
+  get('#move-weekdays').click();
+  assert.equal(get('#days-off-options').hidden,false);
+  // Two working days after Thursday, skipping Friday and Monday.
+  setDaysOff(editor,'2028-03-20, 2028-03-13\n2028-03-17, 2028-03-18, 2028-03-17');
+  assert.match(get('#move-preview').textContent,/2028-03-15 → 2028-03-22/);
+  assert.match(get('#move-warning').textContent,/overlap fixed deadlines\n2028-03-22/);
+  assert.deepEqual(dates(),original);
+  get('#apply-move').click();
+  assert.deepEqual(dates(),['2028-03-16','2028-03-22','2028-03-22','']);
+  assert.equal(get('#move-days-off').value,'');
+  get('#download-dates').click();
+  assert.deepEqual((await files[0].text).match(/^DTSTART.+$/gm),[
+    'DTSTART;VALUE=DATE:20280316','DTSTART;VALUE=DATE:20280322','DTSTART;VALUE=DATE:20280322',
+  ]);
+  get('#draft-save').click();
+  assert.doesNotMatch(await files[1].text,/2028-03-(13|17|18|20)/);
+  get('#undo-move').click();
+  assert.deepEqual(dates(),original);
+});
+
+test('days off validate the original and target dates and apply only to weekday moves', t => {
+  const editor = page(t);
+  const {get,enter} = editor;
+  enter('due','2028-03-06');
+  enter('due','2028-03-07',1);
+  proposeMove(editor,'2028-02-28');
+  get('#move-weekdays').click();
+  for (const [date,problem] of [
+    ['2028-02-29, 2028-02-30',/YYYY-MM-DD/],
+    ['2028-03-07',/Uncheck deadlines on 2028-03-07/],
+    ['2028-02-28',/outside your days off/],
+  ]) {
+    setDaysOff(editor,date);
+    assert.equal(get('#apply-move').disabled,true);
+    assert.match(get('#move-preview').textContent,problem);
+  }
+  setDaysOff(editor,'2028-02-29');
+  assert.match(get('#move-preview').textContent,/2028-03-07 → 2028-03-01/);
+  get('#move-weekdays').click();
+  assert.equal(get('#days-off-options').hidden,true);
+  assert.match(get('#move-preview').textContent,/2028-03-07 → 2028-02-29/);
+  get('#cancel-move').click();
+  assert.equal(get('#move-days-off').value,'');
+});
+
+test('a day off added after preview requires a fresh review before applying', t => {
+  const editor = page(t);
+  const {get,enter} = editor;
+  enter('due','2028-03-10');
+  enter('due','2028-03-13',1);
+  proposeMove(editor,'2028-03-13');
+  get('#move-weekdays').click();
+  get('#move-days-off').value = '2028-03-14';
+  get('#apply-move').click();
+  assert.match(get('#date-status').textContent,/preview changed/);
+  assert.equal(get('[name=due]').value,'2028-03-10');
+  assert.match(get('#move-preview').textContent,/2028-03-13 → 2028-03-15/);
+});
+
 test('weekday moves can go earlier across a year and leave a weekend deadline fixed', t => {
   const editor = page(t);
   const {get,enter,w} = editor;

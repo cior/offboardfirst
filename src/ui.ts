@@ -36,6 +36,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
   const moveChoices = byId('move-choices');
   const moveFrom = byId('move-from');
   const weekdays = byId('move-weekdays') as HTMLInputElement;
+  const daysOff = byId('move-days-off') as HTMLTextAreaElement;
   const firstDue = byId('first-due') as HTMLInputElement;
   const proposal = byId('move-preview');
   const moveWarning = byId('move-warning');
@@ -96,6 +97,8 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     moveChoices.replaceChildren();
     moveFrom.textContent = '';
     weekdays.checked = false;
+    daysOff.value = '';
+    byId('days-off-options').hidden = true;
     firstDue.value = proposal.textContent = moveWarning.textContent = '';
     applyMove.disabled = true;
     move.open = false;
@@ -138,7 +141,12 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     const days = (Date.parse(date) - firstMonday) / dayMs;
     return Math.floor(days / 7) * weekLength + days % 7;
   }
-  function dateAt(index: number, weekLength: number) {
+  function dateAt(index: number, weekLength: number, skipped: number[]) {
+    // Restore skipped slots in order. Each one can push the date onto another day off.
+    for (const slot of skipped) {
+      if (slot > index) break;
+      index++;
+    }
     const days = Math.floor(index / weekLength) * 7 + index % weekLength;
     return new Date(firstMonday + days * dayMs).toISOString().split('T')[0]!;
   }
@@ -161,6 +169,7 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
     }
     const previewMove = () => {
       applyMove.disabled = true;
+      byId('days-off-options').hidden = !weekdays.checked;
       proposal.textContent = moveWarning.textContent = '';
       const boxes = moveChoices.querySelectorAll<HTMLInputElement>('input:checked');
       const selected = new Set(Array.from(boxes, box => Number(box.value)));
@@ -183,6 +192,16 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
         proposal.textContent = 'Uncheck weekend deadlines or turn off weekday counting.';
         return;
       }
+      const excluded = new Set(weekdays.checked ? daysOff.value.split(/[,\s]+/).filter(Boolean) : []);
+      if ([...excluded].some(date => !kit.validDate(date))) {
+        proposal.textContent = 'Enter each day off as a valid YYYY-MM-DD date.';
+        return;
+      }
+      const conflict = moving.find(({due}) => excluded.has(due));
+      if (conflict) {
+        proposal.textContent = `Uncheck deadlines on ${conflict.due} or remove that day off.`;
+        return;
+      }
       const target = firstDue.value;
       if (!kit.validDate(target) || target === from) {
         if (target || !firstDue.validity.valid) proposal.textContent = 'Choose a different valid date.';
@@ -192,11 +211,20 @@ function mount(kit: ReturnType<typeof createKit>, setupDraft: typeof bindDraft, 
         proposal.textContent = 'Choose a Monday through Friday for the new deadline.';
         return;
       }
+      if (excluded.has(target)) {
+        proposal.textContent = 'Choose a new deadline outside your days off.';
+        return;
+      }
       const weekLength = weekdays.checked ? 5 : 7;
-      const offset = dayIndex(target,weekLength) - dayIndex(from,weekLength);
+      const skipped = [...excluded].filter(date => !isWeekend(date)).map(date => dayIndex(date,5)).sort((a,b) => a-b);
+      function workingIndex(date: string) {
+        const index = dayIndex(date,weekLength);
+        return index - skipped.filter(slot => slot < index).length;
+      }
+      const offset = workingIndex(target) - workingIndex(from);
       const changes = moving.map(({index,summary,due}) => ({
         field:panel.children[index]!.querySelector<HTMLInputElement>('[name=due]')!,
-        index, summary, due, next:dateAt(dayIndex(due,weekLength) + offset,weekLength),
+        index, summary, due, next:dateAt(workingIndex(due) + offset,weekLength,skipped),
       }));
       if (changes.some(({next}) => !kit.validDate(next))) {
         proposal.textContent = 'A deadline would fall after 9999-12-31. Choose an earlier date.';
@@ -707,7 +735,11 @@ export function buildUi() {
 <small>Uncheck any deadlines that must stay fixed. Moves count calendar days by default.</small>
 <fieldset><legend>Deadlines to move across all owners</legend><div id="move-choices"></div></fieldset>
 <label><input id="move-weekdays" type="checkbox" autocomplete="off"> Count weekdays only (Monday–Friday)</label>
-<small>Weekday moves keep the same number of weekdays between deadlines. Holidays still count.</small>
+<div id="days-off-options" hidden>
+<label>Days off for this move (optional)
+<textarea id="move-days-off" rows="2" autocomplete="off" spellcheck="false" aria-describedby="days-off-hint" placeholder="2028-03-14, 2028-03-15"></textarea></label>
+<small id="days-off-hint">Separate YYYY-MM-DD dates with commas or new lines. Both the original and new schedules skip these dates and weekends. This list clears after you apply or cancel.</small>
+</div>
 <label>Move the earliest selected deadline <span id="move-from"></span> to
 <input id="first-due" type="date" min="0001-01-01" max="9999-12-31" autocomplete="off"></label>
 <pre id="move-preview" aria-live="polite"></pre>
