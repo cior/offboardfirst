@@ -11,8 +11,8 @@ const help = `offboardfirst — offline project handoffs
     [--owner NAME | --unassigned]
     [--undated | [--due-from YYYY-MM-DD] [--due-by YYYY-MM-DD]]
     [--omit-owners-and-notes] [--format text|markdown|html] --out FILE
-  offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--format text|csv] [--out FILE]
-  offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
+  offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--section NAME] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--format text|csv] [--out FILE]
+  offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--section NAME] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
   offboardfirst compare --before FILE --after FILE [--calendar-changes] [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
@@ -28,6 +28,7 @@ Use agenda --format csv for one row per matching section, including undated work
 Calendar saves dated open sections as all-day events numbered by draft.
 Both commands warn on stderr when multiple files appear to describe one project.
 Both accept --owner NAME or --unassigned to narrow the results.
+Use --section transfer|billing|access|support to review one section across drafts.
 Both default to --focus all. Use --focus due for work due on or before the meeting date.
 Use --focus range --through YYYY-MM-DD for deadlines from the meeting date through that day, inclusive.
 Use --as-of YYYY-MM-DD to set the meeting date (default today). Calendar accepts it only for due or range.
@@ -55,8 +56,8 @@ const options = {
   ui: ['out'],
   status: ['draft', 'as-of', 'out'],
   work: ['draft', 'since', 'include-reassigned', 'owner', 'unassigned', 'due-from', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
-  agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'format', 'out'],
-  calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
+  agenda: ['draft', 'as-of', 'through', 'focus', 'section', 'owner', 'unassigned', 'format', 'out'],
+  calendar: ['draft', 'as-of', 'through', 'focus', 'section', 'owner', 'unassigned', 'out'],
   compare: ['before', 'after', 'calendar-changes', 'out'],
   handout: ['draft', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
@@ -139,7 +140,9 @@ function main([command, ...args]: string[]) {
     const meetingDate = kit.reportDate(flags.get('as-of'));
     // Unknown names must match nothing, not fall back to all owners.
     const ownerId = owner === undefined ? undefined : owner === '' ? 0 : input.owners.get(owner) ?? -1;
-    const {text,events,csv} = kit.agenda(input.groups, meetingDate, {focus, through:flags.get('through'), ownerId});
+    const {text,events,csv} = kit.agenda(input.groups, meetingDate, {
+      focus, through:flags.get('through'), ownerId, section:flags.get('section'),
+    });
     const warning = kit.agendaWarning(input.matches());
     if (warning) console.warn(warning);
     if (command === 'calendar') {

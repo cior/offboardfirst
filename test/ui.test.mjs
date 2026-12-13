@@ -3141,6 +3141,46 @@ test('agenda filters update copy and calendar together without renumbering match
   assert.equal(preview.textContent,'');
 });
 
+test('section selection follows the agenda, CSV and calendar and restores with the last download', async t => {
+  const editor = page(t);
+  const {get,w,enter} = editor;
+  const files = captureDownloads(w);
+  enter('due','2028-03-01',0);
+  enter('due','2028-03-02',3);
+  get('#draft-save').click();
+  await agendaPicker(editor)(await files[0].text);
+  const section = get('#agenda-section'), preview = get('#agenda-preview');
+  const calendar = get('#agenda-calendar');
+  const select = value => {
+    section.value = value;
+    section.dispatchEvent(new w.Event('change'));
+  };
+  assert.deepEqual([...section.options].map(o => o.value),['','transfer','billing','access','support']);
+  calendar.click();
+  const ids = (await files[1].text).match(/^UID:.+$/gm);
+  select('support');
+  assert.match(preview.textContent,/Showing 1 of 4 open sections/);
+  assert.doesNotMatch(preview.textContent,/Repository|DNS|Agency access/);
+  get('#copy-agenda').click();
+  assert.equal(w.getSelection().toString(),preview.textContent);
+  get('#agenda-csv').click();
+  const rows = (await files[2].text).trim().split('\r\n');
+  assert.equal(rows.length,2);
+  assert.match(rows[1],/Post-launch support & warranty/);
+  calendar.click();
+  assert.deepEqual((await files[3].text).match(/^UID:.+$/gm),[ids[1]]);
+  select('access');
+  assert.match(preview.textContent,/Needs date · Agency access/);
+  assert.equal(calendar.disabled,true);
+  assert.match(get('#agenda-changes').textContent,/Left view.*Post-launch/);
+  get('#agenda-restore').click();
+  assert.equal(section.value,'support');
+  assert.equal(get('#agenda-changes').textContent,'No calendar changes');
+  assert.equal(calendar.disabled,false);
+  get('#agenda-clear').click();
+  assert.equal(section.value,'');
+});
+
 test('last-section agenda keeps draft numbers and excludes work hidden by owner or draft selection', async t => {
   const editor = page(t,'file:///handoff.html#example');
   const {get,w,enter} = editor;

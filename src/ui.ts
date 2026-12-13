@@ -753,6 +753,8 @@ export function buildUi() {
 <option value="shared">Dates shared across drafts</option>
 <option value="overlaps">Same owner and date across drafts</option>
 </select></label>
+<label>Section across drafts
+<select id="agenda-section" autocomplete="off"><option value="">All sections</option></select></label>
 <label id="agenda-range" hidden>Through (inclusive)
 <input id="agenda-through" type="date" max="9999-12-31" autocomplete="off"></label>
 <button id="agenda-open">Choose drafts…</button>

@@ -16,6 +16,8 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
   const date = byId('agenda-date') as HTMLInputElement;
   const through = byId('agenda-through') as HTMLInputElement;
   const focus = byId('agenda-focus') as HTMLSelectElement;
+  const section = byId('agenda-section') as HTMLSelectElement;
+  for (const {id,title} of kit.agendaSections) section.add(new Option(title,id));
   const key = byId('agenda-key') as HTMLDetailsElement;
   const names = byId('agenda-names');
   const owners = byId('agenda-owners') as HTMLDetailsElement;
@@ -41,7 +43,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
 
   function snapshot(events: Agenda['events']) {
     return {
-      events, date:date.value, through:through.value, focus:focus.value, owner:owner.value,
+      events, date:date.value, through:through.value, focus:focus.value, section:section.value, owner:owner.value,
       included:Array.from(names.querySelectorAll('input'), box => box.checked),
     };
   }
@@ -73,7 +75,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
       range && (!kit.validDate(through.value) || through.value < date.value)
         ? 'Choose an end date on or after the meeting date.' : '';
     view = problem ? undefined : kit.agenda(groups, date.value, {
-      focus:focus.value, excluded, through:through.value, ownerId,
+      focus:focus.value, section:section.value || undefined, excluded, through:through.value, ownerId,
     });
     const events = view?.events ?? [];
     preview.textContent = view?.text ?? '';
@@ -113,6 +115,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     date.value = kit.reportDate();
     through.value = '';
     focus.value = 'all';
+    section.value = '';
     render();
   }
   byId('details').addEventListener('reset', reset);
@@ -189,6 +192,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     date.value = saved.date;
     through.value = saved.through;
     focus.value = saved.focus;
+    section.value = saved.section;
     // Draft numbers stay fixed. Later additions stay loaded but out of this comparison.
     names.querySelectorAll('input').forEach((box,i) => box.checked = saved.included[i] ?? false);
     updateOwners(saved.owner);
@@ -196,7 +200,7 @@ export function bindAgenda(kit: ReturnType<typeof createKit>,
     status.textContent = `Calendar filters restored using the latest drafts. ${status.textContent}`;
   };
   date.oninput = date.onchange = through.oninput = through.onchange = render;
-  focus.onchange = names.onchange = owner.onchange = render;
+  focus.onchange = section.onchange = names.onchange = owner.onchange = render;
   picker.onchange = () => load(picker);
   more.onchange = () => load(more);
   function setReading(busy: boolean) {

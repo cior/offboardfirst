@@ -256,6 +256,19 @@ node dist/cli.js calendar --draft site.json --draft app.json --owner "Design tea
 
 Names are case-sensitive and ignore spaces at either end. **Dates shared across drafts** requires matching work in at least two included drafts for the selected owner. The list keeps owners from excluded drafts so you can include those drafts again. Replacing the list resets the owner filter. Use the offline page to keep names out of shell history.
 
+### Review one section across projects
+
+For a renewal meeting, set **Section across drafts** to **DNS, hosting & billing ownership**. Choose **Due by meeting date** to see outstanding billing deadlines through that day. The copied agenda, CSV and calendar use the same selection. The calendar skips undated work.
+
+```sh
+node dist/cli.js agenda --draft site.json --draft app.json --section billing --focus due --as-of 2028-02-29
+node dist/cli.js calendar --draft site.json --draft app.json --section billing --out billing.ics
+```
+
+Use `--section transfer`, `billing`, `access` or `support` with either command. Omit the flag for all sections. You can combine it with an owner filter.
+
+Shared dates and overlaps require matches within the selected section. For example, a file transfer in one draft and a billing deadline in another won’t count as a shared billing date. **Drafts with one open section** still counts every open section in each draft before applying your filters.
+
 ### Plan one week of handoffs
 
 Set **Meeting date** to Monday, choose **Due from meeting date through…** and set **Through (inclusive)** to Friday. The agenda and calendar show only open sections due that workweek. Earlier overdue work and sections without dates stay out of all three exports. Use the same date twice to plan a single day.
@@ -507,7 +520,7 @@ Event titles use the agenda's draft numbers, such as `Draft 2: Repository & asse
 
 After downloading, refresh a draft or change a filter and open **Changes since last calendar download (private)**. **Moved** shows both dates for the same draft and section. **Entered view** and **Left view** show events that appear in only one version. For example, unchecking Draft 2 moves its events out of view even if the work is still open. Check your filters before editing an imported calendar.
 
-Choose **Restore last calendar filters** to compare the latest drafts using the same meeting date, date range, focus, owner and draft selection as the last download. For example, if you switched from Design to Billing and refreshed a draft, restoring the filters shows Design’s revised deadlines. Drafts added since the download stay loaded and unchecked. You can restore the filters even if you unchecked every draft. This leaves your draft revisions and imported calendar untouched.
+Choose **Restore last calendar filters** to compare the latest drafts using the same meeting date, date range, focus, section, owner and draft selection as the last download. For example, if you switched from Design to Billing and refreshed a draft, restoring the filters shows Design’s revised deadlines. Drafts added since the download stay loaded and unchecked. You can restore the filters even if you unchecked every draft. This leaves your draft revisions and imported calendar untouched.
 
 The comparison stays out of all agenda exports. Each agenda calendar download request saves a new set of filters and starts a new comparison, even if you cancel the download. Clearing or replacing the draft list or reloading the page forgets both.
 

@@ -60,22 +60,22 @@ export function createKit() {
   function sections(key: Preset) {
     const choice = presets[key];
     return [
-      {title: 'Repository & asset transfer', items: [
+      {id: 'transfer', title: 'Repository & asset transfer', items: [
         choice.transfer,
         'Ask the client to open the files and confirm they can use or export them independently.',
         'Record missing assets, restrictions and the person responsible for each follow-up.',
       ]},
-      {title: 'DNS, hosting & billing ownership', items: [
+      {id: 'billing', title: 'DNS, hosting & billing ownership', items: [
         'Confirm the client can manage DNS and reach the registrar and host without agency assistance.',
         choice.ownership,
         'Confirm renewal dates, payment ownership and where invoices and service alerts go.',
       ]},
-      {title: 'Agency access & credential rotation', items: [
+      {id: 'access', title: 'Agency access & credential rotation', items: [
         'Confirm a client administrator has independent access and recovery details before any removal.',
         'Have the client review agency access and remove unneeded users, invitations and integrations.',
         'Agree who will rotate shared credentials and verify service continuity. Keep secrets out of this document.',
       ]},
-      {title: 'Post-launch support & warranty', items: [
+      {id: 'support', title: 'Post-launch support & warranty', items: [
         choice.support,
         'Confirm the agreed coverage, exclusions, support contact and end date in writing.',
         'Ask for receipt of the handoff and document unresolved items with owners and dates.',
@@ -352,15 +352,21 @@ export function createKit() {
     return active.map(numbers => `Drafts ${list.format(numbers.map(String))} may belong to the same project.`).join(' ') +
       ' Each draft counts separately. Check that you selected only the latest file per project.';
   }
+  // All project types share section IDs, titles and positions. Only task wording varies.
+  const agendaSections = sections('website').map(({id,title},index) => ({id,title,index}));
   function agenda(groups: ReturnType<typeof statusRows>[], today: string, options: {
-    focus?: string; excluded?: ReadonlySet<number>; through?: string; ownerId?: number;
+    focus?: string; excluded?: ReadonlySet<number>; through?: string; ownerId?: number; section?: string;
   } = {}) {
     const {focus = 'all', excluded = new Set<number>(), through, ownerId} = options;
+    const section = agendaSections.find(item => item.id === options.section);
+    if (options.section !== undefined && !section) throw new Error('Choose transfer, billing, access or support for --section.');
     const count = groups.length - excluded.size;
     const all = groups.flatMap((group,i) => group.map(row => ({...row, draft:i + 1, overlap:0})))
       .filter(row => !excluded.has(row.draft)).sort(byDeadline);
-    // Limit the pool before finding shared dates so hidden owners cannot create matches.
-    const pool = ownerId === undefined ? all : all.filter(row => row.ownerId === ownerId);
+    // Hidden sections and owners cannot create shared dates or overlaps.
+    const pool = all.filter(row => (!section || row.index === section.index) &&
+      (ownerId === undefined || row.ownerId === ownerId));
+    const sectionLabel = section ? ` · ${section.title}` : '';
     const ownerLabel = ownerId === undefined ? '' : ownerId === 0 ? ' · Unassigned' : ' · Selected owner';
     let rows = pool, label = '';
     if (focus === 'due') {
@@ -378,7 +384,7 @@ export function createKit() {
       rows = pool.filter(row => !row.unchecked.length);
     } else if (focus === 'last-section') {
       label = ' · Drafts with one open section';
-      // Another owner's work still counts toward the draft's total.
+      // Count all open sections in the draft before applying either filter.
       rows = pool.filter(row => groups[row.draft - 1]!.length === 1);
     } else if (focus === 'shared' || focus === 'overlaps') {
       label = focus === 'shared' ? ' · Dates shared across drafts' : ' · Same owner and date across drafts';
@@ -412,9 +418,9 @@ export function createKit() {
     const undated = rows.filter(row => !row.date).length;
     const period = focus === 'range' ? `Due ${today} through ${through}` : today;
     const lines = [
-      `Handoff agenda · ${period}${label}${ownerLabel}`,
+      `Handoff agenda · ${period}${label}${sectionLabel}${ownerLabel}`,
       `${count} draft${count === 1 ? '' : 's'} · ` +
-        (focus === 'all' && ownerId === undefined ? '' : `Showing ${rows.length} of `) +
+        (focus === 'all' && !section && ownerId === undefined ? '' : `Showing ${rows.length} of `) +
         `${all.length} open section${all.length === 1 ? '' : 's'}` +
         (focus === 'range' ? '' : ` · ${overdue} overdue · ${dueToday} due today · ${undated} undated`),
     ];
@@ -619,6 +625,6 @@ ${body.join('\n')}
       '- [ ] Support dates, contact and unresolved items are confirmed.', '',
     ].join('\n');
   }
-  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, sameProject, agendaInput, agendaWarning, agenda, statusUpdate,
+  return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, sameProject, agendaInput, agendaWarning, agendaSections, agenda, statusUpdate,
     draftLimit, draftFields, parseDraft, draftChanges, changeReport, deadlines, calendarChanges, eventChanges, calendarId, calendar, message, bundle, handout, audit};
 }

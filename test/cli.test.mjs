@@ -334,6 +334,46 @@ test('agenda CSV keeps undated and note-only work, omits private fields and resp
   assert.equal(readFileSync(out,'utf8'),header + rows[1] + '\r\n');
 });
 
+test('agenda section filter narrows shared dates across project types and validates both commands', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const day = '2028-02-29';
+  const args = ['website','webapp','retainer'].flatMap((preset,i) => {
+    const saved = draft(preset);
+    Object.assign(saved.sections[1],{owner:'Private team',due:i === 1 ? '' : day});
+    Object.assign(saved.sections[0],{owner:'Private team',due:day});
+    const path = join(dir,preset + '.json');
+    writeFileSync(path,JSON.stringify(saved));
+    return ['--draft',path];
+  });
+  const billing = [...args,'--section','billing','--owner','Private team'];
+  const report = run('agenda',...billing,'--as-of',day);
+  assert.equal(report.status,0,report.stderr);
+  assert.match(report.stdout,/DNS, hosting & billing ownership · Selected owner\n3 drafts · Showing 3 of 12 open sections/);
+  assert.match(report.stdout,/- Draft 2 · Needs date · DNS/);
+  assert.doesNotMatch(report.stdout,/Private|Repository/);
+  const csv = run('agenda',...billing,'--focus','overlaps','--format','csv','--as-of',day);
+  assert.equal(csv.status,0,csv.stderr);
+  assert.deepEqual(csv.stdout.trim().split('\r\n').slice(1),[1,3].map(n =>
+    `${day},${n},"DNS, hosting & billing ownership",${day},Due today,3,No,No,1`));
+  const out = join(dir,'billing.ics');
+  for (const command of ['agenda','calendar']) {
+    const bad = run(command,...args,'--section','Private typo','--out',out);
+    assert.equal(bad.status,2);
+    assert.match(bad.stderr,/--section/);
+    assert.doesNotMatch(bad.stderr,/Private/);
+    assert.equal(existsSync(out),false);
+  }
+  const calendar = run('calendar',...billing,'--focus','shared','--out',out);
+  assert.equal(calendar.status,0,calendar.stderr);
+  assert.deepEqual(readFileSync(out,'utf8').match(/^SUMMARY:.+$/gm),
+    [1,3].map(n => `SUMMARY:Draft ${n}: DNS\\, hosting & billing ownership`));
+  for (const focus of ['shared','overlaps','last-section']) {
+    const result = run('agenda',...args.slice(0,4),'--section','billing','--focus',focus);
+    assert.match(result.stdout,/No matching open sections/);
+  }
+});
+
 test('last-section counts the entire draft even when an owner or calendar hides other work', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
