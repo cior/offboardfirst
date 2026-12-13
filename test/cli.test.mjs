@@ -508,6 +508,45 @@ test('compare distinguishes section changes from check counts and private follow
   assert.doesNotMatch(reverse.stdout,/Private/);
 });
 
+test('calendar changes follow exported events even when sections swap on the same day', t => {
+  const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const before = join(dir,'before.json'), after = join(dir,'after.json'), out = join(dir,'changes.txt');
+  const first = draft('webapp');
+  for (const section of first.sections) section.due = '2028-02-29';
+  for (const section of first.sections.slice(0,2)) section.items.forEach(item => item.checked = true);
+  first.sections[0].action = 'Private asset';
+  const last = structuredClone(first);
+  const [transfer,billing,access,support] = last.sections;
+  transfer.action = '';
+  billing.action = 'Private invoice';
+  access.due = '2028-03-01';
+  support.owner = 'Private team';
+  support.items[0].checked = true;
+  writeFileSync(before,JSON.stringify(first));
+  writeFileSync(after,JSON.stringify(last));
+  const compare = (a,b,...args) => run('compare','--calendar-changes','--before',a,'--after',b,...args);
+  const result = compare(before,after);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout,[
+    'Handoff calendar changes',
+    '- Remove · 2028-02-29 · Handoff: ' + transfer.title,
+    '- Move · 2028-02-29 → 2028-03-01 · Handoff: ' + access.title,
+    '- Add · 2028-02-29 · Handoff: ' + billing.title,'',
+  ].join('\n'));
+  assert.match(compare(after,before).stdout,/Move · 2028-03-01 → 2028-02-29/);
+  assert.equal(compare(before,before).stdout,'Handoff calendar changes\nNo calendar changes\n');
+  for (const project of ['Private other',' ']) {
+    last.details.project = project;
+    writeFileSync(after,JSON.stringify(last));
+    const rejected = compare(before,after,'--out',out);
+    assert.equal(rejected.status,2);
+    assert.match(rejected.stderr,/matching drafts/);
+    assert.doesNotMatch(rejected.stderr,/Private/);
+    assert.equal(existsSync(out),false);
+  }
+});
+
 test('compare rejects missing, incompatible and altered drafts before writing a report', t => {
   const dir = mkdtempSync(join(tmpdir(),'offboardfirst-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));

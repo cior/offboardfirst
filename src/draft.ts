@@ -74,6 +74,8 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const stop = byId('meeting-stop') as HTMLButtonElement;
   const copy = byId('copy-changes') as HTMLButtonElement;
   const report = byId('meeting-report');
+  const meetingView = byId('meeting-view') as HTMLSelectElement;
+  const viewOptions = byId('meeting-options');
   const feedback = byId('meeting-status');
   const recap = byId('draft-recap');
   const track = byId('draft-track') as HTMLButtonElement;
@@ -92,7 +94,8 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     byId('meeting-hint').hidden = false;
     updateTrackingOption();
     start.hidden = false;
-    stop.hidden = copy.hidden = report.hidden = true;
+    stop.hidden = copy.hidden = report.hidden = viewOptions.hidden = true;
+    meetingView.value = 'all';
     report.textContent = feedback.textContent = '';
   }
   // Only expose the starting draft to the work filter while the recap is valid.
@@ -120,7 +123,9 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
         'Complete or clear invalid due dates to see changes.';
       return;
     }
-    report.textContent = kit.changeReport(baseline.draft,current);
+    report.textContent = meetingView.value === 'calendar'
+      ? kit.calendarChanges(baseline.draft,current)
+      : kit.changeReport(baseline.draft,current);
     report.hidden = copy.disabled = false;
     return baseline.draft;
   }
@@ -130,7 +135,7 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     byId('meeting-hint').hidden = true;
     updateTrackingOption();
     start.hidden = true;
-    stop.hidden = copy.hidden = false;
+    stop.hidden = copy.hidden = viewOptions.hidden = false;
     refresh();
     (copy.disabled ? stop : copy).focus();
   }

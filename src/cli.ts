@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {readFileSync, statSync, writeFileSync} from 'node:fs';
-import {createKit} from './core.js';
+import {createKit, type Draft} from './core.js';
 import {buildUi} from './ui.js';
 
 const help = `offboardfirst — offline project handoffs
@@ -12,7 +12,7 @@ const help = `offboardfirst — offline project handoffs
     [--omit-owners-and-notes] [--format text|markdown|html] --out FILE
   offboardfirst agenda --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] [--out FILE]
   offboardfirst calendar --draft FILE [--draft FILE ...] [--owner NAME | --unassigned] [--focus MODE] [--as-of YYYY-MM-DD] [--through YYYY-MM-DD] --out deadlines.ics
-  offboardfirst compare --before FILE --after FILE [--out FILE]
+  offboardfirst compare --before FILE --after FILE [--calendar-changes] [--out FILE]
   offboardfirst handout --draft FILE --out handoff.html
   offboardfirst bundle --draft FILE --out FILE
   offboardfirst bundle --preset website|webapp|retainer --client NAME --agency NAME
@@ -35,6 +35,7 @@ Use --focus last-section for drafts with exactly one open section across all own
 Use --focus shared for dates with open work due in at least two drafts.
 Use --focus overlaps for the same owner and due date in at least two drafts.
 Compare shows changes between two drafts of the same project type.
+Use --calendar-changes with matching project drafts to list events to remove, move or add manually.
 These reports omit names and notes. Omit --out to print a text report or preset bundle.
 Work saves all open tasks and follow-ups as plain text by default.
 Use --since with an earlier draft of the same project for reopened checks and new or revised open items only.
@@ -53,7 +54,7 @@ const options = {
   work: ['draft', 'since', 'include-reassigned', 'owner', 'unassigned', 'due-by', 'undated', 'omit-owners-and-notes', 'format', 'out'],
   agenda: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
   calendar: ['draft', 'as-of', 'through', 'focus', 'owner', 'unassigned', 'out'],
-  compare: ['before', 'after', 'out'],
+  compare: ['before', 'after', 'calendar-changes', 'out'],
   handout: ['draft', 'out'],
   bundle: ['draft', 'preset', 'client', 'agency', 'project', 'warranty', 'contact', 'out'],
   message: ['client', 'agency', 'project', 'warranty', 'contact'],
@@ -93,7 +94,7 @@ function main([command, ...args]: string[]) {
     const name = arg.slice(2);
     if (!arg.startsWith('--') || !allowed.includes(name)) throw new Error(`Unsupported option for ${command}. See --help.`);
     if (flags.has(name)) throw new Error(`Duplicate option --${name}.`);
-    if (['unassigned','undated','omit-owners-and-notes','include-reassigned'].includes(name)) {
+    if (['unassigned','undated','omit-owners-and-notes','include-reassigned','calendar-changes'].includes(name)) {
       flags.set(name, 'true');
       continue;
     }
@@ -142,10 +143,19 @@ function main([command, ...args]: string[]) {
     }
     return output(text + '\n');
   }
+  function requireMatchingProject(a: Draft, b: Draft) {
+    if (!kit.sameProject(a,b)) {
+      throw new Error('Use matching drafts with the same project type, client, project name and agency. Client and project names are required.');
+    }
+  }
   if (command === 'compare') {
     const before = required('before'), after = required('after');
-    return output(kit.changeReport(
-      readDraft(before,kit,'--before draft'), readDraft(after,kit,'--after draft')) + '\n');
+    const first = readDraft(before,kit,'--before draft'), last = readDraft(after,kit,'--after draft');
+    if (flags.has('calendar-changes')) {
+      requireMatchingProject(first,last);
+      return output(kit.calendarChanges(first,last) + '\n');
+    }
+    return output(kit.changeReport(first,last) + '\n');
   }
   if (command === 'status') {
     const draft = readDraft(required('draft'), kit);
@@ -164,9 +174,7 @@ function main([command, ...args]: string[]) {
     if (includeReassigned && !flags.has('since')) throw new Error('--include-reassigned requires --since.');
     const draft = readDraft(required('draft'), kit);
     const since = flags.has('since') ? readDraft(required('since'), kit, '--since draft') : undefined;
-    if (since && !kit.sameProject(draft,since)) {
-      throw new Error('Use matching drafts with the same project type, client, project name and agency. Client and project names are required.');
-    }
+    if (since) requireMatchingProject(draft,since);
     const work = kit.openWork(draft.preset, kit.checkedItems(draft), draft.sections, {
       owner, format, since, includeReassigned, omitOwnersAndNotes: flags.has('omit-owners-and-notes'),
       deadline: dueBy ? {dueBy} : flags.has('undated') ? 'undated' : undefined,

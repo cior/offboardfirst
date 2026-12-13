@@ -415,6 +415,22 @@ export function createKit() {
       return [{index, summary:`Handoff: ${title}`, due}];
     }).sort((a,b) => a.due.localeCompare(b.due));
   }
+  function calendarChanges(before: Draft, after: Draft) {
+    if (before.preset !== after.preset) throw new Error('Choose two drafts of the same project type.');
+    // Compare the actual export lists. A section can close or reopen without a date edit.
+    const events = (draft: Draft) => deadlines(draft.preset, checkedItems(draft), draft.sections);
+    const remaining = new Map(events(after).map(event => [event.index, event]));
+    const lines = ['Handoff calendar changes'];
+    for (const {index, summary, due} of events(before)) {
+      const next = remaining.get(index);
+      remaining.delete(index);
+      if (!next) lines.push(`- Remove · ${due} · ${summary}`);
+      else if (next.due !== due) lines.push(`- Move · ${due} → ${next.due} · ${summary}`);
+    }
+    for (const {summary, due} of remaining.values()) lines.push(`- Add · ${due} · ${summary}`);
+    if (lines.length === 1) lines.push('No calendar changes');
+    return lines.join('\n');
+  }
   function calendarId() {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('');
   }
@@ -568,5 +584,5 @@ ${body.join('\n')}
     ].join('\n');
   }
   return {disclaimer, presets, preset, sections, openSections, openWork, validDate, reportDate, checkedItems, sameProject, agendaInput, agendaWarning, agenda, statusUpdate,
-    draftLimit, draftFields, parseDraft, draftChanges, changeReport, deadlines, calendarId, calendar, message, bundle, handout, audit};
+    draftLimit, draftFields, parseDraft, draftChanges, changeReport, deadlines, calendarChanges, calendarId, calendar, message, bundle, handout, audit};
 }

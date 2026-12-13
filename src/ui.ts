@@ -629,6 +629,13 @@ export function buildUi() {
 <small id="meeting-hint">Start before editing or use Open draft… to track changes since an earlier draft.</small>
 <small>The recap covers all sections. It includes task wording and dates but leaves out names and notes.</small>
 <small>Copy before stopping, changing type, replacing your work, resetting or closing the page. These clear the recap.</small>
+<div id="meeting-options" hidden>
+<label>Recap to copy<select id="meeting-view" autocomplete="off">
+<option value="all">All changes</option>
+<option value="calendar">Calendar changes only</option>
+</select></label>
+<small>Use the calendar list to update previously imported events by hand. This page cannot check or change your calendar.</small>
+</div>
 <pre id="meeting-report" hidden></pre>
 <div class="actions">
 <button id="meeting-start">Start tracking</button>

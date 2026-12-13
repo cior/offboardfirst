@@ -420,6 +420,26 @@ Each dated section with an unchecked task or an open item gets one all-day event
 
 The export is a snapshot. Change or remove imported events in your calendar app and set any alerts there. Importing again may create duplicates.
 
+### Update an imported calendar after a meeting
+
+Save a draft when you download the calendar. If deadlines change later, [track changes since that draft](#catch-up-from-an-earlier-draft) and choose **Calendar changes only** under **Recap to copy**. If you started tracking just before the edits, you can use that recap instead.
+
+Suppose you sent the last missing logo and moved a renewal by a day. Even if the transfer date is still filled in, the list shows both edits to make in your calendar.
+
+```text
+Handoff calendar changes
+- Remove · 2028-02-29 · Handoff: Repository & asset transfer
+- Move · 2028-02-29 → 2028-03-01 · Handoff: DNS, hosting & billing ownership
+```
+
+Use **Copy changes** to keep the list. It compares the full single-project calendar in both snapshots. Reopening a dated section adds its event back. Names, notes and individual tasks stay out of the list. Check each event in your calendar app and update it manually. Offboardfirst has no access to imported events.
+
+For two saved drafts, use the [same project matching rules](#add-checks-and-follow-ups-from-a-teammates-draft) and put the draft from the original export first.
+
+```sh
+node dist/cli.js compare --before exported.json --after current.json --calendar-changes
+```
+
 ### Move deadlines when a handoff slips
 
 Under **Move or export due dates**, choose **Move open due dates together**. All open deadlines start selected, even if you filtered the open work list by owner. Uncheck any dates that must stay fixed. Pick a new date for the earliest selected deadline, review the changes and choose **Apply new dates** or **Cancel**. Save a draft to keep the changes.
@@ -480,7 +500,7 @@ node dist/cli.js message --client "Acme Bakery" \
 | `work --draft FILE --out FILE` | Open tasks and follow-ups as plain text, Markdown or printable HTML, optionally filtered by owner and deadline |
 | `agenda --draft FILE [--draft FILE ...]` | Open sections across projects in deadline order, labeled by draft number |
 | `calendar --draft FILE [--draft FILE ...] --out FILE` | One calendar of due dates across saved drafts, labeled by draft number |
-| `compare --before FILE --after FILE` | Newly confirmed and reopened checks, field changes and due date changes |
+| `compare --before FILE --after FILE` | Changes to checks and fields, or add `--calendar-changes` for events to remove, move or add |
 | `handout --draft FILE --out FILE` | Printable HTML checklist with project details and follow-ups |
 | `bundle --draft FILE --out FILE` | Full Markdown handoff from saved checks, follow-ups and project details |
 | `bundle --preset TYPE` | Fresh Markdown checklist, editable support summary and client message |

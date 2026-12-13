@@ -1777,6 +1777,44 @@ test('an earlier draft can track unsaved edits but pauses when the project no lo
   assert.equal(get('#meeting-start').hidden,false);
 });
 
+test('calendar recap copies only event changes, pauses for invalid dates and resets on stop', async t => {
+  const {get,enter,filterWork,w} = page(t);
+  const copied = [];
+  Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>copied.push(text)}});
+  const view = get('#meeting-view'), report = get('#meeting-report');
+  assert.equal(get('#meeting-options').hidden,true);
+  enter('owner','Private team');
+  enter('due','2028-02-29');
+  filterWork('Owner · Private team');
+  get('#meeting-start').click();
+  assert.equal(get('#meeting-options').hidden,false);
+  enter('action','Private delivery');
+  enter('due','');
+  enter('due','2028-03-01',1);
+  assert.match(report.textContent,/Added open items/);
+  view.value = 'calendar';
+  view.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const expected = [
+    'Handoff calendar changes',
+    '- Remove · 2028-02-29 · Handoff: Repository & asset transfer',
+    '- Add · 2028-03-01 · Handoff: DNS, hosting & billing ownership',
+  ].join('\n');
+  assert.equal(report.textContent,expected);
+  get('#copy-changes').click();
+  assert.deepEqual(copied,[expected]);
+  enter('due','10000-01-01',1);
+  assert.equal(report.textContent,'');
+  assert.equal(get('#copy-changes').disabled,true);
+  enter('due','',1);
+  enter('due','2028-02-29');
+  assert.equal(report.textContent,'Handoff calendar changes\nNo calendar changes');
+  get('#meeting-stop').click();
+  assert.equal(get('#meeting-options').hidden,true);
+  get('#meeting-start').click();
+  assert.equal(view.value,'all');
+  assert.equal(report.textContent,'Handoff changes\nNo changes');
+});
+
 test('meeting recap reflects reversals, blocks invalid dates and supports manual copy', async t => {
   const {get,enter,w} = page(t);
   const start = get('#meeting-start'), copy = get('#copy-changes'), report = get('#meeting-report');
