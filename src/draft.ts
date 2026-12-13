@@ -18,6 +18,9 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
   const fieldChoices = byId('draft-fields');
   const followLabels = {owner:'Owner', due:'Due date', action:'Open items'};
   type FollowField = keyof typeof followLabels;
+  const conflicts = byId('draft-conflicts') as HTMLDetailsElement;
+  const pairs = byId('draft-pairs');
+  const differences: {index: number; name: FollowField; local: string; incoming: string}[] = [];
   const proposed: {box: HTMLInputElement; index: number; name: FollowField}[] = [];
   const additions = byId('draft-additions') as HTMLDetailsElement;
   const match = byId('draft-match');
@@ -156,6 +159,34 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     group.append(label);
     return box;
   }
+  // Keep the paired values out of the page until the reviewer opens the private comparison.
+  conflicts.addEventListener('toggle', () => {
+    pairs.replaceChildren();
+    if (!conflicts.open || !pending) return;
+    for (const {index,name,local,incoming} of differences) {
+      const row = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.textContent = `${pending.sections[index]!.title} · ${followLabels[name]}`;
+      row.append(heading);
+      for (const [label,value] of [['Current',local],['Selected draft',incoming]] as const) {
+        const line = document.createElement('p');
+        const entry = document.createElement('bdi');
+        entry.textContent = value;
+        line.append(label,entry);
+        row.append(line);
+      }
+      const jump = document.createElement('button');
+      jump.textContent = 'Go to current field';
+      jump.setAttribute('aria-label', `Go to current field · ${heading.textContent}`);
+      jump.onclick = () => {
+        const input = followUp(panel.children[index]!,name);
+        input.closest('details')!.open = true;
+        input.focus();
+      };
+      row.append(jump);
+      pairs.append(row);
+    }
+  });
   function offerAlternatives(current: Draft, draft: Draft, count: number) {
     if (!kit.sameProject(current,draft)) {
       match.hidden = false;
@@ -173,12 +204,22 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
       if (checks.childElementCount > 1) choices.append(checks);
       const blanks = choiceGroup(section.title);
       for (const name of Object.keys(followLabels) as FollowField[]) {
-        if (local[name].trim() || !section[name].trim()) continue;
+        const incoming = section[name].trim(), existing = local[name].trim();
+        if (!incoming || incoming === existing) continue;
+        if (existing) {
+          if (name !== 'due' || kit.validDate(local.due)) {
+            differences.push({index,name,local:local[name],incoming:section[name]});
+          }
+          continue;
+        }
         const box = offer(blanks,`${index}-${name}`,`${followLabels[name]}: ${section[name]}`);
         proposed.push({box,index,name});
       }
       if (blanks.childElementCount > 1) fieldChoices.append(blanks);
     });
+    conflicts.hidden = !differences.length;
+    byId('draft-conflicts-title').textContent =
+      `Compare filled follow-ups (private) · ${differences.length} difference${differences.length === 1 ? '' : 's'}`;
     additions.hidden = !count;
     followUps.hidden = !proposed.length;
     options.hidden = !count && !proposed.length;
@@ -224,6 +265,10 @@ export function bindDraft(kit: ReturnType<typeof createKit>, rebuild: () => void
     review.hidden = true;
     recap.hidden = track.disabled = true;
     replace.disabled = true;
+    conflicts.open = false;
+    conflicts.hidden = true;
+    differences.length = 0;
+    pairs.replaceChildren();
     additions.open = followUps.open = false;
     options.hidden = followUps.hidden = true;
     proposed.length = 0;

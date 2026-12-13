@@ -72,6 +72,14 @@ The follow-up list offers an owner, due date or open items only where your corre
 
 Both drafts need the same project type, client, project name and agency. Client and project names are required. Both agency fields can be blank. Names are case-sensitive and ignore spaces at either end. Matching names alone cannot verify that the files belong together.
 
+### Compare two entries before you edit
+
+If you and a teammate entered different billing owners, open their draft and expand **Compare filled follow-ups (private)**. Each pair shows **Current** above **Selected draft**. Review it privately because it shows actual names and notes, even for sections hidden by the owner filter.
+
+The comparison appears for matching projects when both drafts have a different nonblank owner, due date or open item in the same section. It ignores spaces at either end. Adding checks or filling blanks keeps your version of each pair.
+
+Choose **Go to current field** to jump to the checklist without changing anything. Editing closes the review and discards any pending selection, so apply any additions you want to keep first. **Replace current work** still loads the entire selected draft.
+
 ### Export a saved draft to Markdown
 
 Use the terminal to recreate **Download Markdown** without reopening the page or retyping client details.

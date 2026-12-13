@@ -1546,6 +1546,100 @@ test('draft review catches swapped checks and lost follow-ups even when counts m
   assert.equal(files.length,1);
 });
 
+async function toggleComparison({get}) {
+  const comparison = get('#draft-conflicts');
+  const toggled = new Promise(resolve => comparison.addEventListener('toggle',resolve,{once:true}));
+  get('#draft-conflicts summary').click();
+  await toggled;
+}
+
+test('private comparison shows only differing filled values and jumps to the right filtered field', async t => {
+  const p = page(t);
+  const {get,enter,fill,filterWork,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  enter('owner','Billing',1);
+  enter('due','2028-02-29',1);
+  enter('action','Check invoice',1);
+  enter('action','Local only',2);
+  filterWork('Owner · Design');
+  get('#draft-save').click();
+  const other = JSON.parse(await files[0].text);
+  other.sections[0].owner = ' Design ';
+  Object.assign(other.sections[1],{owner:'billing',due:'2028-03-01',action:'Send <b>renewal-slip</b>'});
+  other.sections[2].action = '  ';
+  other.details.contact = 'Other desk';
+  const before = get('#markdown').textContent;
+  get('#meeting-start').click();
+  await openDraft(p,JSON.stringify(other));
+  assert.equal(get('#draft-options').hidden,true);
+  assert.equal(get('#draft-conflicts').hidden,false);
+  assert.equal(get('#draft-conflicts').open,false);
+  assert.match(get('#draft-conflicts-title').textContent,/private.*3 differences/);
+  assert.equal(get('#draft-pairs').textContent,'');
+  await toggleComparison(p);
+  const rows = [...w.document.querySelectorAll('#draft-pairs section')];
+  assert.deepEqual(rows.map(row => row.querySelector('h3').textContent),
+    ['Owner','Due date','Open items'].map(label => other.sections[1].title+' · '+label));
+  assert.deepEqual(rows.map(row => [...row.querySelectorAll('bdi')].map(entry => entry.textContent)),[
+    ['Billing','billing'],['2028-02-29','2028-03-01'],['Check invoice','Send <b>renewal-slip</b>'],
+  ]);
+  assert.equal(get('#draft-pairs b'),null);
+  for (const id of ['draft-list','draft-status','meeting-report','update','markdown']) {
+    assert.doesNotMatch(get('#'+id).textContent,/renewal-slip|Other desk/);
+  }
+  await toggleComparison(p);
+  assert.equal(get('#draft-pairs').textContent,'');
+  await toggleComparison(p);
+  get('#draft-pairs section:last-child button').click();
+  const input = w.document.querySelectorAll('#groups [name=action]')[1];
+  assert.equal(w.document.activeElement,input);
+  assert.equal(input.closest('details').open,true);
+  assert.equal(get('#draft-review').hidden,false);
+  assert.equal(get('#work-owner').value,'owner:Design');
+  assert.equal(get('#markdown').textContent,before);
+  assertUnsaved(p,false);
+  enter('action','Revised note',1);
+  assert.equal(get('#draft-conflicts').hidden,true);
+  assert.equal(get('#draft-pairs').textContent,'');
+  assert.equal(get('#draft-review').hidden,true);
+  assertUnsaved(p,true);
+});
+
+test('private differences never become additions or carry over to a different or invalid draft', async t => {
+  const p = page(t);
+  const {get,enter,fill,w} = p;
+  const files = captureDownloads(w);
+  fill();
+  enter('owner','Design');
+  get('#draft-save').click();
+  const saved = await files[0].text;
+  const other = JSON.parse(saved);
+  other.sections[0].owner = 'Illustration team';
+  other.sections[0].action = 'Send logo';
+  const text = JSON.stringify(other);
+  other.details.project = 'Another project';
+  for (const next of [saved,JSON.stringify(other),'bad']) {
+    await openDraft(p,text);
+    assert.equal(get('#draft-conflicts').open,false);
+    await toggleComparison(p);
+    assert.match(get('#draft-pairs').textContent,/Illustration team/);
+    await openDraft(p,next);
+    assert.equal(get('#draft-conflicts').hidden,true);
+    assert.equal(get('#draft-pairs').textContent,'');
+  }
+  await openDraft(p,text);
+  get('#draft-fields input').click();
+  await toggleComparison(p);
+  assert.equal(get('#draft-replace').disabled,true);
+  get('#draft-add').click();
+  assert.equal(get('[name=owner]').value,'Design');
+  assert.equal(get('[name=action]').value,'Send logo');
+  assert.equal(get('#draft-pairs').textContent,'');
+  assert.equal(get('#draft-conflicts').open,false);
+});
+
 test('adding selected confirmations preserves local work and refreshes the recap and calendar', async t => {
   const p = page(t);
   const {get,enter,fill,filterWork,w} = p;
@@ -1742,6 +1836,7 @@ test('a field populated during review blocks the whole selection, even without a
   enter('due','10000-01-01');
   await openDraft(p,await files[0].text);
   assert.equal(get('#draft-fields [value="0-due"]'),null);
+  assert.equal(get('#draft-conflicts').hidden,true);
   enter('due','');
   await openDraft(p,await files[0].text);
   get('#draft-fields [value="0-owner"]').click();

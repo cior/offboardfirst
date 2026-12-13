@@ -495,6 +495,11 @@ export function buildUi() {
 <div class="actions"><button id="draft-track" aria-describedby="draft-recap-hint" disabled>Track changes since this draft</button></div>
 </div>
 <small id="draft-match" hidden></small>
+<details id="draft-conflicts" hidden>
+<summary id="draft-conflicts-title">Compare filled follow-ups (private)</summary>
+<small>Both drafts have different entries in these fields. Adding selected checks or blank fields keeps yours. Editing the checklist closes this review and clears your selection.</small>
+<div id="draft-pairs"></div>
+</details>
 <div id="draft-options" hidden>
 <details id="draft-additions" hidden>
 <summary id="draft-additions-title">Add confirmations</summary>
